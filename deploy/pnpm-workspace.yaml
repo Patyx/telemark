@@ -14,5 +14,11 @@ allowBuilds:
   esbuild: false
   workerd: false
 
+# miniflare, which wrangler pulls in, pins ws to exactly 8.21.0, affected by GHSA-37g9-w4hg-h9qr (memory
+# exhaustion through unbounded pong replies). 8.23.0 is the first fixed release of the same major line.
+# Remove once miniflare allows it.
+overrides:
+  miniflare>ws: 8.23.0
+
 # Keeps pnpm-lock.yaml in one document for GitHub's dependency graph, as in the game's own pnpm-workspace.yaml.
 pmOnFail: ignore
