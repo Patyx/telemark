@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { Fragment, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { UI_TEXT } from "../text/ui-text";
 
 interface TouchPadProps {
@@ -30,7 +30,7 @@ export function TouchPad({ side, label, hints, inert, idle, onPress, onDrag }: T
       type="button"
       className={`touch-pad touch-pad-${side}${idle ? " touch-pad-idle" : ""}`}
       inert={inert}
-      aria-label={label}
+      aria-label={UI_TEXT.jumpScreen.padName(label, [UI_TEXT.jumpScreen.padKey[side], ...hints])}
       onPointerDown={(e) => {
         try {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -51,10 +51,12 @@ export function TouchPad({ side, label, hints, inert, idle, onPress, onDrag }: T
       onContextMenu={(e) => e.preventDefault()}
     >
       <span className="touch-pad-key">{UI_TEXT.jumpScreen.padKey[side]}</span>
+      {/* Spaces between the parts keep the visible text in words, as the name repeats it (label in name). */}
       {hints.map((hint) => (
-        <span key={hint} className="touch-pad-hint">
-          {hint}
-        </span>
+        <Fragment key={hint}>
+          {" "}
+          <span className="touch-pad-hint">{hint}</span>
+        </Fragment>
       ))}
     </button>
   );

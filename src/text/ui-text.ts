@@ -660,6 +660,8 @@ export const UI_TEXT = {
     /** A suggestion over the jump screen held upright; the game plays either way. */
     turnLandscape: "Obróć telefon poziomo: więcej miejsca na skok.",
     padKey: { left: "L", right: "P" },
+    /** A touch zone's name ends with the text it shows, so speech input can say what is on screen (WCAG 2.5.3). */
+    padName: (label: string, shown: readonly string[]) => `${label}. ${shown.join(", ")}`,
     leftPadHints: ["przeciągnij: pochylenie"],
     rightPadHints: ["L+P: wybicie", "P: telemark", "szybko drugie P: wąski telemark", "L+P w locie: dwie nogi"],
     leftPadTilt: "Lewa połowa ekranu: pierwszy kciuk na ekranie to lewy przycisk, drugi to prawy",
