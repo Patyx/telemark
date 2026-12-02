@@ -131,11 +131,11 @@ jobs:
             if changed=$(git diff --name-only --no-renames HEAD^1 HEAD); then
               # Files that reach the browser or the tests of it, without unit tests and their support files.
               relevant=$(printf '%s\n' "$changed" |
-                grep -E '^(src/|e2e/|public/|scripts/|\.github/workflows/|index\.html$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.json$|vite\.config\.ts$|playwright\.config\.ts$)' |
+                grep -E '^(src/|e2e/|public/|scripts/|\.github/workflows/|\.github/actions/|index\.html$|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|tsconfig\.json$|vite\.config\.ts$|playwright\.config\.ts$)' |
                 grep -vE '(\.test\.ts$|\.snap$|^src/sim/test-support/|^src/original/test-support/)' || true)
               if [ -z "$relevant" ]; then needed=false; fi
               # The deployment tool is tried only by pull requests that change it or the way it is run.
-              if printf '%s\n' "$changed" | grep -qE '^(deploy/|\.github/workflows/|scripts/run-wrangler\.mjs$)'; then
+              if printf '%s\n' "$changed" | grep -qE '^(deploy/|\.github/workflows/|\.github/actions/|scripts/run-wrangler\.mjs$)'; then
                 deploy_tool=true
               fi
             else
@@ -159,6 +159,12 @@ jobs:
           pnpm exec wrangler deploy --dry-run --message "$GITHUB_SHA"
       - name: The package is still byte for byte what was built
         run: sha256sum --check --strict --quiet dist.sha256
+      - name: No secrets in the package
+        uses: ./.github/actions/gitleaks # zizmor: ignore[self-repository] actionlint 1.7.12 rejects the $/ form
+        with:
+          paths: |
+            dist/
+            dist.sha256
       # Named after the commit, so the jobs below and the deployment job can only take the package of their own
       # run and commit. A pull request keeps it only as long as a rerun of a failed job may need it.
       - name: Keep the package for the browser tests and the deployment
@@ -273,9 +279,20 @@ jobs:
         if: matrix.suite == 'perf'
         run: pnpm test:browser:perf
       # A test that failed and then passed on its retry leaves the run green; the trace of the failed attempt is
-      # the only record of what went wrong, so it is kept as well.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # the only record of what went wrong, so it is kept as well, after a secret scan of what it holds.
+      - name: No secrets in the test reports
+        id: report-scan
         if: ${{ !cancelled() && (failure() || hashFiles('test-results/**/trace.zip', 'test-results-perf/**/trace.zip') != '') }}
+        uses: ./.github/actions/gitleaks # zizmor: ignore[self-repository] actionlint 1.7.12 rejects the $/ form
+        with:
+          paths: |
+            playwright-report/
+            test-results/
+            playwright-report-perf/
+            test-results-perf/
+      # Only what the scan passed is sent: a report that holds a secret stays on the runner.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.report-scan.outcome == 'success' }}
         with:
           name: playwright-report-${{ matrix.suite }}-${{ matrix.engine }}-${{ matrix.part }}
           path: |
@@ -339,7 +356,7 @@ jobs:
             tools/re/requirements-dev.txt
             tools/font/requirements.txt
       - run: pip install -r requirements-dev.txt -r ../font/requirements.txt
-      - run: ruff check . ../font
+      - run: ruff check . ../font ../../.github/actions
       - run: python -m unittest discover -p "test_*.py"
 
   hygiene:
@@ -347,8 +364,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      GITLEAKS_VERSION: 8.30.1
-      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
       ACTIONLINT_VERSION: 1.7.12
       ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
       # Checksum of the manylinux x86_64 wheel on PyPI.
@@ -386,12 +401,9 @@ jobs:
       # The secret scan and the character scan run even when the title or the version check has failed.
       - name: No secrets in the git history
         if: ${{ !cancelled() }}
-        run: |
-          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          curl -sSfL -o "$RUNNER_TEMP/$archive" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
-          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner --log-opts=--all
+        uses: ./.github/actions/gitleaks # zizmor: ignore[self-repository] actionlint 1.7.12 rejects the $/ form
+        with:
+          history: "true"
       # actionlint checks that the workflows are correct (expressions, action inputs, ShellCheck on the run
       # scripts); zizmor checks that they are safe. Both run even when an earlier step has failed.
       - name: Workflows pass actionlint
@@ -410,7 +422,7 @@ jobs:
           "$RUNNER_TEMP/zizmor/bin/pip" install --quiet --no-deps --only-binary :all: \
             --require-hashes -r "$RUNNER_TEMP/zizmor.txt"
           # Offline: the audits that query the GitHub API are skipped, so the step needs no token.
-          "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic --offline .github/workflows .github/dependabot.yml
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --persona pedantic --offline .github/workflows .github/actions .github/dependabot.yml
       - name: No em dashes or emoji in tracked files
         if: ${{ !cancelled() }}
         env:
