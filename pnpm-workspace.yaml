@@ -1,11 +1,11 @@
 # Supply-chain guards: refuse a version published with weaker provenance than an
 # earlier one of the same package (for example trusted publishing dropped to a
-# plain token), and any version younger than three days (in minutes), so a release
+# plain token), and any version younger than seven days (in minutes), so a release
 # pulled after a compromise never reaches the lockfile. A critical security fix that
 # cannot wait goes into minimumReleaseAgeExclude as one exact version, with a comment
-# naming the advisory and the date the entry is removed (three days after publication).
+# naming the advisory and the date the entry is removed (seven days after publication).
 trustPolicy: no-downgrade
-minimumReleaseAge: 4320
+minimumReleaseAge: 10080
 
 # No engineStrict: the install refuses a Node older than engines.node in package.json (26.12.1 fixed
 # CVE-2026-111497, Brotli decoder) through the preinstall script, scripts/check-node.mjs. engineStrict would

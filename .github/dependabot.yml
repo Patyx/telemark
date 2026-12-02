@@ -1,8 +1,11 @@
-# Weekly version updates, grouped per ecosystem, seven days after a release: no
-# shorter than the three days pnpm-workspace.yaml requires, and the minimum the
-# zizmor dependabot-cooldown audit accepts. Security updates skip the cooldown,
-# but pnpm still refuses a version younger than three days; a fix that cannot
-# wait goes into minimumReleaseAgeExclude by hand.
+# Weekly version updates, grouped per ecosystem, seven days after a release: the
+# same seven days pnpm-workspace.yaml requires, and the minimum the zizmor
+# dependabot-cooldown audit accepts. Security updates skip the cooldown, but pnpm
+# still refuses a version younger than seven days; a fix that cannot wait goes
+# into minimumReleaseAgeExclude by hand.
+#
+# Direct dependencies are pinned to exact versions, and versioning-strategy:
+# increase keeps them exact when an update moves them.
 #
 # An npm update of the game changes pnpm-lock.yaml, so the pull request must
 # move the version like any other change to the game: before merging, run
@@ -18,6 +21,7 @@ updates:
       day: monday
       timezone: Europe/Warsaw
     open-pull-requests-limit: 5
+    versioning-strategy: increase
     cooldown:
       default-days: 7
     commit-message:
@@ -71,6 +75,7 @@ updates:
       interval: weekly
       day: monday
       timezone: Europe/Warsaw
+    versioning-strategy: increase
     cooldown:
       default-days: 7
     commit-message:

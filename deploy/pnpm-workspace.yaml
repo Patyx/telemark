@@ -1,9 +1,9 @@
 # This directory is a project of its own, so the game's install never brings the deployment tool in.
 
 # Supply-chain guards: refuse a version published with weaker provenance than an earlier one of the same
-# package, and any version younger than three days (in minutes). Exceptions as in the game's pnpm-workspace.yaml.
+# package, and any version younger than seven days (in minutes). Exceptions as in the game's pnpm-workspace.yaml.
 trustPolicy: no-downgrade
-minimumReleaseAge: 4320
+minimumReleaseAge: 10080
 
 # No engineStrict, as in the game's pnpm-workspace.yaml: the preinstall script refuses an older Node instead.
 
