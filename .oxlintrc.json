@@ -26,6 +26,7 @@
     "max-lines-per-function": ["error", { "max": 120, "skipBlankLines": true, "skipComments": true }],
     "complexity": ["error", 30],
     "max-params": ["error", 7],
+    "max-nested-callbacks": ["error", 5],
     "no-console": "error",
     "no-alert": "error",
     "no-eval": "error",
