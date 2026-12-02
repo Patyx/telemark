@@ -1,0 +1,37 @@
+name: Bug report
+description: Something in the game does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw or heard, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The screen, the hill and the controls you used, step by step.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Game version
+      description: Shown in the main menu under the name of the game, and in the menu during a jump.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and browser
+      description: For example "Pixel 7, Chrome 140" or "Windows 11, Edge 140"; say if the game is installed as an app.
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: >-
+        Do not attach files of the original game (Dsj.exe, Dsj.dat, replays recorded by it) or anything made from
+        them: the project does not distribute them. A screenshot or a replay saved by Telemark is welcome.
