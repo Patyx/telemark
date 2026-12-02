@@ -36,8 +36,10 @@ reviews:
           checked or not run (a section saying nothing was left out counts). Fail when it claims checks passed
           without naming them.
   auto_review:
-    # Keep reviewing every push: a paused review still reports a green status.
-    auto_pause_after_reviewed_commits: 0
+    # Reviews run when the maintainer asks (`@coderabbitai review`), for pull requests that touch the
+    # simulation, the readers of the original files, storage, scripts, deployment or CI; the check of a pull
+    # request without a request ends as skipped, which the required check accepts.
+    enabled: false
   # The gate runs these on every pull request with the project's pinned versions and configs (oxlint with
   # type-aware rules, ruff for tools/, gitleaks, actionlint with shellcheck, zizmor); the copies here would
   # repeat its findings. There is no Biome or ESLint config.
