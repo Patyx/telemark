@@ -11,6 +11,7 @@ import { UpdateNotice } from "./offline-notice";
 import { REPLAY_SPEED_LABEL, type ReplayView } from "./jump-replay";
 import { RecordGhostToggle, ReplaySliderToggle } from "./replay-settings";
 import { SettingsControls } from "./settings-controls";
+import { TrainingMenu } from "./training-menu";
 import type { MenuPanel } from "./use-pause-menu";
 
 const JUMP_TEXT = UI_TEXT.jumpScreen;
@@ -196,6 +197,13 @@ function TiltQuestion({
   );
 }
 
+/**
+ * Training mode: the hills of the original (DSJ 2) alone in the H list, once they are loaded; the game's own
+ * hills only while there are none of them.
+ */
+const dsjHillsFirst = (hills: readonly HillChoice[]): readonly HillChoice[] =>
+  hills.some((h) => h.source === "original") ? hills.filter((h) => h.source === "original") : hills;
+
 /** The buttons of the jump screen; in the open menu, the instructions or the list of hills can take their place. */
 export function JumpMenu({ headingRef, resumeRef, ...p }: Props) {
   if (p.panel !== "menu") {
@@ -208,7 +216,7 @@ export function JumpMenu({ headingRef, resumeRef, ...p }: Props) {
           <HowToJump steering={p.controls} />
         ) : (
           <div className="menu-hills">
-            <HillLists hills={p.hills} records={p.records} onPick={p.onPickHill} />
+            <HillLists hills={dsjHillsFirst(p.hills)} records={p.records} onPick={p.onPickHill} />
           </div>
         )}
         <button type="button" className="pixel-button" onClick={() => p.onPanel("menu")}>
@@ -228,6 +236,8 @@ export function JumpMenu({ headingRef, resumeRef, ...p }: Props) {
         </button>
       )}
       {p.replay ? <ReplayButtons {...p} replay={p.replay} /> : <TrainingButtons {...p} />}
+      {/* Training mode: the wind, the keys and the jump log, beside training jumps only. */}
+      {p.replay === null && !p.contest && <TrainingMenu />}
       {/* A replay takes no hands, so the settings of the steering are left out of its menu. */}
       <SettingsControls
         settings={p.settings}

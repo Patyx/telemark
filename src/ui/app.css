@@ -2227,3 +2227,29 @@ h2 {
   gap: 12px;
   margin-top: 16px;
 }
+
+/* Training mode: the ESC menu's training block (wind, keys, jump log). */
+.training-menu .training-wind {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.training-menu .training-keys {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 8px 0 12px;
+}
+
+.training-menu .training-keys > div {
+  display: contents;
+}
+
+.screen .training-menu .training-keys dt {
+  font-size: 16px;
+}
+
+.training-menu .training-keys dd {
+  margin: 0;
+}

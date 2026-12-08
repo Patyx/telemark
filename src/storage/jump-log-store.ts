@@ -18,6 +18,9 @@ export interface JumpLogEntry {
   /** The coach's jump flown in this jump's wind; null when it could not be computed. */
   coach: { distanceM: number; points: number; fell: boolean } | null;
   metrics: JumpMetrics;
+  /** The wind the jump started in along the hill, m/s, and whether the menu set it (training mode). */
+  startWindMPerS?: number;
+  windSet?: boolean;
 }
 
 /** Keeps the jump log between visits. */

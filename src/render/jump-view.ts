@@ -7,7 +7,7 @@ import type { JumpSimState } from "../sim/jump-sim";
 import { FrameBuffer } from "./frame-buffer";
 import { drawSnowfall } from "./jump-view-snowfall";
 import { BAR_HEIGHT_PX, drawBar, drawNotes, drawStartLight, drawWindBox, prompt } from "./jump-view-hud";
-import { drawCoach, drawCoachBars, drawRecordLabels } from "./jump-view-coach";
+import { drawCoach, drawRecordLabels } from "./jump-view-coach";
 import { drawGhost } from "./jump-view-ghost";
 import { drawHillScene, jumperInPicture } from "./jump-view-scene";
 import { DEFAULT_HILL_LOOK, type HillLook } from "./hill-look";
@@ -163,9 +163,6 @@ function drawNeededToLead(fb: FrameBuffer, m: JumpViewModel): void {
   drawText(fb, Math.max(TITLE_AT_PX.x, m.titleInsetPx ?? 0), NEEDED_TOP_PX, text, { ramp: NEEDED_INK });
 }
 
-/** Training mode: room for the timing bars (label and bar) above the prompts. */
-const COACH_BARS_PX = 20;
-
 /** Draws one frame of the jump at the logical resolution. */
 export function drawJumpView(fb: FrameBuffer, m: JumpViewModel): void {
   const scenery = m.scenery ?? DAY_SCENERY;
@@ -241,7 +238,7 @@ function drawScene(fb: FrameBuffer, m: JumpViewModel, scenery: Scenery): void {
   drawWindBox(fb, s);
   drawStartLight(fb, s);
   drawNeededToLead(fb, m);
-  if (m.coach !== undefined) drawCoach(fb, m.coach, m.frame);
+  if (m.coach !== undefined) drawCoach(fb, m.coach, m.frame, jumperInPicture(fb.width, SQUARE_PIXEL_WIDTH));
   drawRecordLabels(fb, m);
   const finished = s.logic.finished;
   const notesShown = notesShownBy(s.logic, m.frame);
@@ -254,9 +251,6 @@ function drawScene(fb: FrameBuffer, m: JumpViewModel, scenery: Scenery): void {
       const x = Math.round((fb.width - textWidth(line)) / 2);
       drawText(fb, x, firstLineY + i * PROMPT_LINE_PX, line, color("white"), color("black"));
     });
-    // Training mode: the timing bars, over the prompts.
-    const bars = m.coach?.bars;
-    if (bars !== undefined && bars !== null) drawCoachBars(fb, bars, firstLineY - COACH_BARS_PX);
   }
   // A disqualified jump (no takeoff) is never scored, so there are no notes to show.
   if (finished && s.logic.distanceM > 0) drawNotes(fb, s, m.frame);

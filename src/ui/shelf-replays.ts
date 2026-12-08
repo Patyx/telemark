@@ -38,6 +38,7 @@ export function ownEntry(
       seed: jump.recording.seed,
       inputs: encodeInputs(jump.recording.inputs),
       ...(jump.recording.scenery === undefined ? {} : { scenery: jump.recording.scenery }),
+      ...(jump.recording.startWindMPerS === undefined ? {} : { startWindMPerS: jump.recording.startWindMPerS }),
     },
   };
 }
@@ -57,8 +58,14 @@ export function sourceOfEntry(entry: ShelfEntry): ReplaySource | null {
   if (replay.kind === "own") {
     const inputs = decodeInputs(replay.inputs);
     if (inputs === null) return null;
-    const { seed, scenery } = replay;
-    return recordingSource({ seed, inputs, newRecord: entry.newRecord, ...(scenery === undefined ? {} : { scenery }) });
+    const { seed, scenery, startWindMPerS } = replay;
+    return recordingSource({
+      seed,
+      inputs,
+      newRecord: entry.newRecord,
+      ...(scenery === undefined ? {} : { scenery }),
+      ...(startWindMPerS === undefined ? {} : { startWindMPerS }),
+    });
   }
   const file = bytesOfBase64(replay.rpl);
   if (file === null) return null;

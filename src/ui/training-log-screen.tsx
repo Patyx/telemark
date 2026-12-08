@@ -12,6 +12,7 @@ import {
 import { officeRecordM } from "../game/office-records";
 import { JUMP_LOG, type JumpLogEntry } from "../storage/jump-log-store";
 import { TRAINING_TEXT as T } from "../text/training-text";
+import { downloadText, fileDate } from "./download-text";
 import { useEntryFocus } from "./use-entry-focus";
 
 interface Props {
@@ -35,15 +36,6 @@ const signedPx = (rad: number | null) => {
   return `${px > 0 ? "+" : "-"}${Math.abs(px).toFixed(1)} px`;
 };
 const pct = (x: number | null) => (x === null ? "-" : `${Math.round(x * 100)}%`);
-
-function download(name: string, text: string): void {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 /** A switch of the coaching overlay. */
 function SwitchBox({ on, label, set }: { on: boolean; label: string; set: (on: boolean) => void }) {
@@ -189,7 +181,7 @@ export function TrainingLogScreen({ onBack, focusOnEntry }: Props) {
           label={T.sameTakeoffSwitch}
           set={(v) => setCoachSettings({ sameTakeoffGhost: v })}
         />
-        <SwitchBox on={settings.bars} label={T.barsSwitch} set={(v) => setCoachSettings({ bars: v })} />
+        <SwitchBox on={settings.landingBar} label={T.landingSwitch} set={(v) => setCoachSettings({ landingBar: v })} />
         <SwitchBox on={settings.beep} label={T.beepSwitch} set={(v) => setCoachSettings({ beep: v })} />
       </div>
       <h2 className="hill-section-title">{T.keysTitle}</h2>
@@ -230,9 +222,18 @@ export function TrainingLogScreen({ onBack, focusOnEntry }: Props) {
             <button
               type="button"
               className="pixel-button"
-              onClick={() => download("telemark-jumps.csv", logCsv(entries))}
+              onClick={() => downloadText(`telemark-jumps-${fileDate()}.csv`, logCsv(entries), "text/csv")}
             >
               {T.exportCsv}
+            </button>
+            <button
+              type="button"
+              className="pixel-button"
+              onClick={() =>
+                downloadText(`telemark-jumps-${fileDate()}.json`, JSON.stringify(entries, null, 1), "application/json")
+              }
+            >
+              {T.exportJson}
             </button>
             <button
               type="button"

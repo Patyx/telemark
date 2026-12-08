@@ -29,6 +29,7 @@ import type { JumpSounds } from "./jump-sounds";
 import { ghostAlong, ghostAtGate, type RecordGhost } from "./record-ghost";
 import type { CoachHud } from "../game/coach-hud";
 import { takeSameWind } from "../game/same-wind";
+import { coachSettings } from "../game/coach-settings";
 import { createCoachTrack } from "./coach-track";
 
 /** What the loop reads anew in every frame: it outlives a render. */
@@ -179,7 +180,10 @@ function createTrainingRun(
   releaseMouse: () => void,
 ): TrainingRun {
   const input = c().inputRef.current;
-  let jump: TrainingJump = startTrainingJump(hill, newSeed());
+  // Training mode: the wind set in the menu, for training jumps only (a competition keeps the game's own).
+  const trainingWind = () => (c().live.contestNext === null ? coachSettings().windMPerS : null);
+  let startWind = trainingWind();
+  let jump: TrainingJump = startTrainingJump(hill, newSeed(), startWind);
   let inputs: FrameInput[] = [];
   let recording: JumpRecording | null = null;
   let last: FinishedJump | null = null;
@@ -195,7 +199,8 @@ function createTrainingRun(
   const restart = () => {
     // Training mode: W starts the jump again in the same wind as the last one (never in a competition).
     const same = takeSameWind() && c().live.contestNext === null;
-    jump = startTrainingJump(hill, same ? jump.seed : newSeed());
+    if (!same) startWind = trainingWind();
+    jump = startTrainingJump(hill, same ? jump.seed : newSeed(), startWind);
     coach.restart(jump);
     ghosts.restart();
     inputs = [];
@@ -216,7 +221,13 @@ function createTrainingRun(
     previousRecordM = newRecord ? (c().live.record?.distanceM ?? null) : null;
     // A jump left while the jumper still slides out is kept as far as it went; the replay plays the rest with
     // no hands, after the result was settled.
-    recording = { seed: jump.seed, inputs, newRecord, scenery: c().live.scenery };
+    recording = {
+      seed: jump.seed,
+      inputs,
+      newRecord,
+      scenery: c().live.scenery,
+      ...(startWind === null ? {} : { startWindMPerS: startWind }),
+    };
     last = { recording, result };
     c().live.onFinished(result, recording);
     c().onReplayAvailable(true);

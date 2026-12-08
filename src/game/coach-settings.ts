@@ -3,27 +3,49 @@
  * save's format stays as the game has it.
  */
 export interface CoachSettings {
-  /** The takeoff timing bar and the lean gauge in the picture. */
+  /** The takeoff bar under the jumper and the lean bar beside him. */
   indicator: boolean;
   /** The coach's jump, in the player's wind, drawn as a ghost (instead of the record's). */
   ghost: boolean;
   /** A second coach that copies the player's takeoff to the frame and then flies the plan (an orange ghost). */
   sameTakeoffGhost: boolean;
-  /** The bars at the bottom: the takeoff press in the flight, the landing preparation after touchdown. */
-  bars: boolean;
+  /** The landing bar under the takeoff bar: the landing preparation after touchdown (off unless asked for). */
+  landingBar: boolean;
   /** Beeps on the inrun in a rhythm that ends on the planned press point. */
   beep: boolean;
+  /** The wind a training jump starts in, along the hill in m/s (negative: headwind); null: the game's own. */
+  windMPerS: number | null;
 }
 
 const KEY = "telemark-coach";
-const DEFAULTS: CoachSettings = { indicator: true, ghost: true, sameTakeoffGhost: false, bars: true, beep: false };
+const DEFAULTS: CoachSettings = {
+  indicator: true,
+  ghost: true,
+  sameTakeoffGhost: false,
+  landingBar: false,
+  beep: false,
+  windMPerS: null,
+};
+
+/** The winds the menu offers, m/s along the hill. */
+export const TRAINING_WINDS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
 
 /** The browser's local storage, where the page may use it. */
 const storage = (): Storage | null => ("localStorage" in globalThis ? globalThis.localStorage : null);
 
-const flag = (value: unknown, key: keyof CoachSettings): boolean => {
-  const v: unknown = typeof value === "object" && value !== null && key in value ? Reflect.get(value, key) : undefined;
+type Flag = Exclude<keyof CoachSettings, "windMPerS">;
+
+const field = (value: unknown, key: keyof CoachSettings): unknown =>
+  typeof value === "object" && value !== null && key in value ? Reflect.get(value, key) : undefined;
+
+const flag = (value: unknown, key: Flag): boolean => {
+  const v = field(value, key);
   return typeof v === "boolean" ? v : DEFAULTS[key];
+};
+
+const windOf = (value: unknown): number | null => {
+  const v = field(value, "windMPerS");
+  return typeof v === "number" && (TRAINING_WINDS as readonly number[]).includes(v) ? v : null;
 };
 
 function read(): CoachSettings {
@@ -35,8 +57,9 @@ function read(): CoachSettings {
         indicator: flag(parsed, "indicator"),
         ghost: flag(parsed, "ghost"),
         sameTakeoffGhost: flag(parsed, "sameTakeoffGhost"),
-        bars: flag(parsed, "bars"),
+        landingBar: flag(parsed, "landingBar"),
         beep: flag(parsed, "beep"),
+        windMPerS: windOf(parsed),
       };
     }
   } catch {
@@ -66,10 +89,10 @@ export function onCoachSettings(listener: (s: CoachSettings) => void): () => voi
 }
 
 /** The training keys on the hill and the switch each turns over. */
-export const COACH_KEYS: Readonly<Record<string, keyof CoachSettings>> = {
+export const COACH_KEYS: Readonly<Record<string, Flag>> = {
   KeyI: "indicator",
   KeyG: "ghost",
   KeyT: "sameTakeoffGhost",
-  KeyB: "bars",
+  KeyB: "landingBar",
   KeyM: "beep",
 };

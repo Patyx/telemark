@@ -2,6 +2,7 @@ import { BorlandRandom } from "../sim/borland-random";
 import { ORIGINAL_POSES } from "../sim/data/pose-table";
 import { notesShownBy, type FrameInput, type JumpLogicState } from "../sim/jump-logic";
 import { createJump, jumpRunning, stepFrame, type JumpSetup, type JumpSimState } from "../sim/jump-sim";
+import { f32 } from "../sim/physics-constants";
 import { createStartWind } from "../sim/training-wind";
 import type { WindState } from "../sim/wind";
 import type { HillChoice } from "./hill-choice";
@@ -22,10 +23,31 @@ export interface TrainingJump {
   windDriftM: { x: number; y: number };
 }
 
-export function startTrainingJump(hill: HillChoice, seed: number): TrainingJump {
+export function startTrainingJump(hill: HillChoice, seed: number, startWindMPerS: number | null = null): TrainingJump {
   const rng = new BorlandRandom(seed);
   const wind = createStartWind(rng);
-  return jumpFrom(hill, { wind, randomSeed: rng.seed }, seed >>> 0);
+  return jumpFrom(
+    hill,
+    { wind: startWindMPerS === null ? wind : windAlongOnly(wind, startWindMPerS), randomSeed: rng.seed },
+    seed >>> 0,
+  );
+}
+
+/**
+ * Training mode: the start wind set to `alongMPerS` along the hill (negative: headwind), nothing across it. Its
+ * gustiness stays the seed's, so from there it drifts as the game's wind does.
+ */
+function windAlongOnly(wind: WindState, alongMPerS: number): WindState {
+  const direction = alongMPerS > 0 ? 0 : alongMPerS < 0 ? Math.PI : -Math.PI / 2;
+  return {
+    ...wind,
+    xMPerS: f32(alongMPerS),
+    yMPerS: 0,
+    speedMPerS: f32(Math.abs(alongMPerS)),
+    directionRad: f32(direction),
+    indicatorDirectionRad: f32(direction),
+    indicatorTurnRateRad: 0,
+  };
 }
 
 /** How a recorded jump of the original starts: its wind and the state of its generator, as a replay keeps them. */

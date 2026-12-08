@@ -45,6 +45,8 @@ export interface JumpMetrics {
   landingPrepS: number;
   /** Both buttons in the frame the landing preparation started. */
   twoFootedLanding: boolean | null;
+  /** Every 5th frame of the flight: [flight time s, lean rad, target rad, wind along the hill m/s]. */
+  trace?: [number, number, number, number][];
 }
 
 interface Sample {
@@ -52,6 +54,8 @@ interface Sample {
   lean: number;
   target: number;
 }
+
+const r3 = (x: number) => Math.round(x * 1000) / 1000;
 
 const mean = (xs: number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length);
 
@@ -67,6 +71,9 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
   let legsStraightM: number | null = null;
   let twoFooted: boolean | null = null;
   const samples: Sample[] = [];
+  const trace: [number, number, number, number][] = [];
+  let restSum = 0;
+  let restCount = 0;
   let prev: JumpSimState | null = null;
 
   return {
@@ -91,11 +98,22 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
       if (leanTarget !== null && s.jumper.airborne && (L.phase === PHASE.flightHold || L.phase === PHASE.flight)) {
         target = leanTarget(L, s.jumper);
         samples.push({ t: L.flightTimeS, lean: leanOf(L), target });
+        if (plan !== null && L.flightTimeS >= plan.earlyFlightS) {
+          restSum += leanOf(L) - target;
+          restCount++;
+        }
+        if (samples.length % 5 === 1) trace.push([r3(L.flightTimeS), r3(leanOf(L)), r3(target), r3(windAlong(s.wind))]);
       }
       prev = s;
     },
     /** What is known so far: the plan (from the crouch on) and the takeoff press. */
-    progress: () => ({ plan, pressFramesBeforeLip: pressFrames, targetLeanRad: target }),
+    progress: () => ({
+      plan,
+      pressFramesBeforeLip: pressFrames,
+      targetLeanRad: target,
+      /** Mean lean minus target so far, after the first second of the flight; null before it. */
+      restErrorRad: restCount === 0 ? null : restSum / restCount,
+    }),
     result(s: JumpSimState): JumpMetrics {
       const p = plan ?? coachPlan(kPointM, windAlong(s.wind), hillId);
       const first = samples.filter((x) => x.t < p.earlyFlightS);
@@ -124,6 +142,7 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
         flightTimeS: s.logic.flightTimeS,
         landingPrepS: s.logic.landingPrepS,
         twoFootedLanding: twoFooted,
+        trace,
       };
     },
   };

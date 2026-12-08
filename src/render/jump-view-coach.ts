@@ -1,16 +1,14 @@
-import { TAKEOFF_BAR_FRAMES, type CoachBars, type CoachHud } from "../game/coach-hud";
+import type { CoachHud } from "../game/coach-hud";
 import { FrameBuffer } from "./frame-buffer";
-import { drawText, textWidth } from "./pixel-font";
+import { drawText } from "./pixel-font";
 
 /**
- * Training mode: the coaching indicator in the upper left, under the hill's name. On the inrun a bar of the last
- * frames before the lip, with the press point marked; after the press the verdict; in the flight a gauge of the
- * lean with an arrow telling which way to move the mouse (down leans more).
+ * Training mode: the coaching overlay. The bars sit by the jumper, where the eye already is, and stay until the
+ * next jump: the takeoff under him, the lean as a thin upright bar just right of him, the landing (when asked for)
+ * under the takeoff. The hill card at the gate and the coach's distance after the jump stay in the upper left.
  */
 const LEFT = 5;
 const TOP = 16;
-const BAR = { y: TOP + 8, width: TAKEOFF_BAR_FRAMES * 2, height: 5 } as const;
-const GAUGE = { x: LEFT, y: TOP + 26, width: 7, height: 60, rangeRad: 0.15 } as const;
 
 const rgb = (r: number, g: number, b: number) => FrameBuffer.pack([r, g, b]);
 const WHITE = rgb(255, 255, 255);
@@ -25,52 +23,84 @@ function frame(fb: FrameBuffer, x: number, y: number, w: number, h: number): voi
   fb.rect(x, y, w, h, SHADE);
 }
 
-function drawTakeoff(fb: FrameBuffer, t: NonNullable<CoachHud["takeoff"]>): void {
-  drawText(fb, LEFT, TOP, "TAKEOFF", WHITE, BLACK);
-  frame(fb, LEFT, BAR.y, BAR.width, BAR.height);
-  // The lip is at the right end; a frame is two pixels.
-  const at = (frames: number) => LEFT + BAR.width - Math.round(Math.max(0, Math.min(TAKEOFF_BAR_FRAMES, frames)) * 2);
-  const aim = at(t.aimFrames);
-  fb.rect(aim - 1, BAR.y - 2, 2, BAR.height + 4, GOOD);
+/** Where the jumper stands in the picture: the anchor of his figure, in pixels. */
+export interface JumperAt {
+  x: number;
+  y: number;
+}
+
+/** The small bars under the jumper: half their width either side of the plan, which is the middle. */
+const SMALL_BAR = { below: 16, halfWidth: 18, height: 3, gap: 12 } as const;
+/** Frames from the middle to an end of the takeoff bar (left: early, right: late). */
+const TAKEOFF_SPAN_FRAMES = 6;
+/** Seconds of landing preparation from the middle to an end of its bar (left: long, right: short). */
+const LANDING_SPAN_S = 0.3;
+
+/** A small bar centred on `cx`: the middle tick is the plan, the marker sits at `offset` (-1..1 is the bar). */
+function smallBar(fb: FrameBuffer, cx: number, y: number, offset: number | null, c: number, label: string): void {
+  const { halfWidth, height } = SMALL_BAR;
+  frame(fb, cx - halfWidth, y, halfWidth * 2 + 1, height);
+  fb.rect(cx, y - 2, 1, height + 4, GOOD);
+  if (offset !== null) {
+    const at = cx + Math.round(Math.max(-1, Math.min(1, offset)) * halfWidth);
+    fb.rect(at - 1, y - 1, 3, height + 2, c);
+  }
+  if (label !== "") drawText(fb, cx + halfWidth + 4, y - 2, label, c, BLACK);
+}
+
+function drawTakeoffBar(fb: FrameBuffer, t: NonNullable<CoachHud["takeoff"]>, at: JumperAt): void {
+  const y = Math.round(at.y + SMALL_BAR.below);
+  const cx = Math.round(at.x);
   if (t.pressedAt === null) {
-    fb.rect(at(t.framesToLip) - 1, BAR.y, 2, BAR.height, WHITE);
-  } else {
-    const onTime = Math.abs(t.pressedAt - t.aimFrames) <= 0.5;
-    fb.rect(at(t.pressedAt) - 1, BAR.y - 1, 2, BAR.height + 2, onTime ? GOOD : WARN);
+    // On the inrun the marker runs in from the left and crosses the middle on the planned press frame.
+    const offset = t.framesToLip === null ? null : (t.aimFrames - t.framesToLip) / TAKEOFF_SPAN_FRAMES;
+    smallBar(fb, cx, y, offset, WHITE, "");
+    return;
   }
+  const error = t.pressedAt - t.aimFrames;
+  const onTime = Math.abs(error) <= 0.5;
+  const frames = Math.max(1, Math.round(Math.abs(error)));
+  const label = onTime ? "OK" : `${frames} ${error > 0 ? "EARLY" : "LATE"}`;
+  smallBar(fb, cx, y, -error / TAKEOFF_SPAN_FRAMES, onTime ? GOOD : frames >= 2 ? BAD : WARN, label);
 }
 
-/** A filled triangle pointing up or down, `size` pixels high. */
-function arrow(fb: FrameBuffer, x: number, y: number, size: number, down: boolean, c: number): void {
-  for (let row = 0; row < size; row++) {
-    const half = down ? size - 1 - row : row;
-    fb.rect(x - half, y + row, half * 2 + 1, 1, c);
-  }
+function drawLandingBar(fb: FrameBuffer, l: NonNullable<CoachHud["landing"]>, at: JumperAt): void {
+  const y = Math.round(at.y + SMALL_BAR.below + SMALL_BAR.gap);
+  const error = l.prepS - l.idealS;
+  const good = Math.abs(error) <= 0.08;
+  smallBar(fb, Math.round(at.x), y, -error / LANDING_SPAN_S, good ? GOOD : WARN, `LAND ${l.prepS.toFixed(2)}`);
 }
 
-function drawLean(fb: FrameBuffer, l: NonNullable<CoachHud["lean"]>, frameNo: number): void {
-  const { x, y, width, height, rangeRad } = GAUGE;
-  frame(fb, x, y, width, height);
+/** The lean bar: thin and upright, just right of the jumper; more lean is lower, the way the mouse moves for it. */
+const LEAN_BAR = { right: 28, up: 16, height: 30, width: 2, rangeRad: 0.1 } as const;
+const RAD_PER_PX_GAP = 0.05;
+
+function drawLeanBar(fb: FrameBuffer, hud: CoachHud, at: JumperAt, frameNo: number): void {
+  const x = Math.round(at.x + LEAN_BAR.right);
+  const top = Math.round(at.y - LEAN_BAR.up);
+  const { height, width, rangeRad } = LEAN_BAR;
+  const mid = top + Math.floor(height / 2);
   const pxPerRad = height / (2 * rangeRad);
-  const mid = y + height / 2;
-  // More lean is drawn lower, the way the mouse moves for it.
-  const rowOf = (lean: number) => Math.round(Math.max(y, Math.min(y + height - 1, mid + (lean - l.target) * pxPerRad)));
-  const band = Math.max(1, Math.round(l.tolerance * pxPerRad));
-  fb.rect(x, Math.round(mid) - band, width, band * 2 + 1, rgb(30, 90, 40));
-  fb.rect(x - 2, Math.round(mid), 2, 1, GOOD);
-  const error = l.lean - l.target;
-  const on = Math.abs(error) <= l.tolerance;
-  fb.rect(x, rowOf(l.lean), width, 2, on ? GOOD : l.tooMuch ? BAD : WARN);
-  const textX = x + width + 6;
-  drawText(fb, textX, y, `LEAN ${l.lean.toFixed(2).replace(/^0/, "")}`, WHITE, BLACK);
-  drawText(fb, textX, y + 9, `AIM ${l.target.toFixed(2).replace(/^0/, "")}`, GOOD, BLACK);
-  if (on) {
-    drawText(fb, textX, y + 24, "OK", GOOD, BLACK);
-  } else {
-    // Under the target: pull the mouse down (towards you); over it: push it up.
-    const blink = !l.tooMuch || frameNo % 20 < 12;
-    if (blink) arrow(fb, textX + 6, y + 22, 9, error < 0, l.tooMuch ? BAD : WARN);
-    if (l.tooMuch && blink) drawText(fb, textX, y + 35, "4 PX!", BAD, BLACK);
+  const rowOf = (errorRad: number) => Math.round(Math.max(top, Math.min(top + height - 1, mid + errorRad * pxPerRad)));
+  frame(fb, x, top, width, height);
+  fb.rect(x - 2, mid, width + 4, 1, GOOD);
+  if (hud.lean !== null) {
+    const error = hud.lean.lean - hud.lean.target;
+    const on = Math.abs(error) <= hud.lean.tolerance;
+    const c = on ? GOOD : hud.lean.tooMuch ? BAD : WARN;
+    if (!hud.lean.tooMuch || frameNo % 20 < 12) fb.rect(x - 1, rowOf(error), width + 2, 2, c);
+    return;
+  }
+  if (hud.leanAfter !== null && hud.leanAfter !== undefined) {
+    // After touchdown: where the lean was on average, and about what that cost.
+    const { errorRad, lossM } = hud.leanAfter;
+    const px = errorRad / RAD_PER_PX_GAP;
+    const on = Math.abs(px) < 0.25;
+    const c = on ? GOOD : lossM >= 5 ? BAD : WARN;
+    fb.rect(x - 1, rowOf(errorRad), width + 2, 2, c);
+    const sign = px >= 0 ? "+" : "-";
+    drawText(fb, x + width + 4, top, on ? "LEAN OK" : `${sign}${Math.abs(px).toFixed(1)} PX`, c, BLACK);
+    drawText(fb, x + width + 4, top + 9, `~${lossM < 0.5 ? "0" : lossM.toFixed(lossM < 10 ? 1 : 0)} M`, c, BLACK);
   }
 }
 
@@ -78,14 +108,12 @@ function drawLean(fb: FrameBuffer, l: NonNullable<CoachHud["lean"]>, frameNo: nu
 const CARD_TOP = TOP + 20;
 const LINE_PX = 9;
 
-export function drawCoach(fb: FrameBuffer, hud: CoachHud, frameNo: number): void {
+export function drawCoach(fb: FrameBuffer, hud: CoachHud, frameNo: number, at: JumperAt): void {
   hud.card?.forEach((line, i) => drawText(fb, LEFT, CARD_TOP + i * LINE_PX, line, WHITE, BLACK));
-  if (hud.takeoff !== null) drawTakeoff(fb, hud.takeoff);
-  if (hud.verdict !== null) {
-    const y = hud.takeoff !== null ? BAR.y + BAR.height + 4 : TOP;
-    drawText(fb, LEFT, y, hud.verdict.text, hud.verdict.good ? GOOD : WARN, BLACK);
-  }
-  if (hud.lean !== null) drawLean(fb, hud.lean, frameNo);
+  if (hud.verdict !== null) drawText(fb, LEFT, TOP + 30, hud.verdict.text, hud.verdict.good ? GOOD : WARN, BLACK);
+  if (hud.takeoff !== null) drawTakeoffBar(fb, hud.takeoff, at);
+  if (hud.lean !== null || (hud.leanAfter !== null && hud.leanAfter !== undefined)) drawLeanBar(fb, hud, at, frameNo);
+  if (hud.landing !== null && hud.landing !== undefined) drawLandingBar(fb, hud.landing, at);
 }
 
 /** Training mode: the labels in the colours of their lines on the hill (office green, the player's own blue). */
@@ -113,43 +141,5 @@ export function drawRecordLabels(
   drawText(fb, LEFT, y, `OFFICE ${m.officeM.toFixed(2)}${after ? ` ${diff(m.officeM)}` : ""}`, OFFICE_INK, BLACK);
   if (m.recordM !== undefined && m.recordM > 0) {
     drawText(fb, LEFT, y + 9, `MINE ${m.recordM.toFixed(2)}${after ? ` ${diff(m.recordM)}` : ""}`, LOCAL_INK, BLACK);
-  }
-}
-
-/** The bottom bars: half their width either side of the centre, which is the plan. */
-const BOTTOM_BAR = { halfWidth: 60, height: 5 } as const;
-/** Frames of takeoff error, and seconds of landing preparation, from the centre to an end of its bar. */
-const TAKEOFF_SPAN_FRAMES = 6;
-const LANDING_SPAN_S = 0.3;
-
-function centredBar(fb: FrameBuffer, top: number, label: string, offset: number, good: boolean): void {
-  const cx = Math.round(fb.width / 2);
-  drawText(fb, cx - Math.round(textWidth(label) / 2), top, label, good ? GOOD : WARN, BLACK);
-  const y = top + 9;
-  frame(fb, cx - BOTTOM_BAR.halfWidth, y, BOTTOM_BAR.halfWidth * 2 + 1, BOTTOM_BAR.height);
-  fb.rect(cx, y - 2, 1, BOTTOM_BAR.height + 4, GOOD);
-  const at = cx + Math.round(Math.max(-1, Math.min(1, offset)) * BOTTOM_BAR.halfWidth);
-  fb.rect(at - 1, y - 1, 3, BOTTOM_BAR.height + 2, good ? GOOD : Math.abs(offset) >= 1 ? BAD : WARN);
-}
-
-/**
- * Training mode: the bars at the bottom, `top` being where they start. In the flight the takeoff (left: pressed
- * early, right: late, against the plan's press point), once down the landing preparation (left: pressed early,
- * a long preparation; right: late), against the 0.4 s the judges like best.
- */
-export function drawCoachBars(fb: FrameBuffer, bars: CoachBars, top: number): void {
-  if (bars.takeoff !== null) {
-    const error = bars.takeoff.pressedAt - bars.takeoff.aimFrames;
-    const onTime = Math.abs(error) <= 0.5;
-    const label = onTime
-      ? "TAKEOFF ON TIME"
-      : `TAKEOFF ${Math.abs(error).toFixed(1)} FRAMES ${error > 0 ? "EARLY" : "LATE"}`;
-    centredBar(fb, top, label, -error / TAKEOFF_SPAN_FRAMES, onTime);
-  }
-  if (bars.landing !== null) {
-    const error = bars.landing.prepS - bars.landing.idealS;
-    const good = Math.abs(error) <= 0.08;
-    const label = `LANDING PREPARATION ${bars.landing.prepS.toFixed(2)} S${good ? "" : error > 0 ? " (EARLY)" : " (LATE)"}`;
-    centredBar(fb, top, label, -error / LANDING_SPAN_S, good);
   }
 }

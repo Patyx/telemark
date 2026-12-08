@@ -13,6 +13,8 @@ export interface JumpRecording {
   newRecord: boolean;
   /** The look of the hill during the jump; absent for a jump kept before it was recorded. */
   scenery?: Scenery;
+  /** Training mode: the wind the jump was set to start in, m/s along the hill; absent: the seed's own. */
+  startWindMPerS?: number;
 }
 
 /** The tempos a replay plays at, as shares of real time; the first is the one it starts with. */
@@ -72,7 +74,7 @@ export interface ReplaySource {
 /** A training jump of this game, from its seed and the inputs it was given. */
 export function recordingSource(recording: JumpRecording): ReplaySource {
   return {
-    start: (hill) => startTrainingJump(hill, recording.seed),
+    start: (hill) => startTrainingJump(hill, recording.seed, recording.startWindMPerS ?? null),
     input: (logic) => recordedInput(recording, logic),
     newRecord: recording.newRecord,
     origin: "own",

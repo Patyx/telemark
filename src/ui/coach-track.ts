@@ -1,5 +1,5 @@
 import { coachPlan, framesToLip, windAlong } from "../game/coach";
-import { coachBarsOf, coachHudOf, type CoachHud } from "../game/coach-hud";
+import { coachHudOf, type CoachHud } from "../game/coach-hud";
 import { createCoachRun, type CoachRun } from "../game/coach-run";
 import { coachSettings } from "../game/coach-settings";
 import type { HillChoice } from "../game/hill-choice";
@@ -149,6 +149,8 @@ export function createCoachTrack(hill: HillChoice, first: TrainingJump, replay =
         fell: result.fell,
         coach: coachResult,
         metrics: metrics.result(jump.state),
+        startWindMPerS: jump.setup.wind.xMPerS,
+        windSet: !contest && coachSettings().windMPerS !== null,
       });
     },
     hud(jump) {
@@ -159,15 +161,17 @@ export function createCoachTrack(hill: HillChoice, first: TrainingJump, replay =
       if (replay && !coachDone && isJumpOver(jump)) settleCoach({ distanceM: L.distanceM, fell: L.fallType !== 0 });
       let hud: CoachHud = { takeoff: null, verdict: null, lean: null };
       if (indicator) {
+        hud = coachHudOf(jump.state, hill, metrics.progress(), settings.landingBar) ?? hud;
         if (L.finished) hud.verdict = coachLine;
-        else hud = coachHudOf(jump.state, hill.profile, metrics.progress()) ?? hud;
+      } else if (settings.landingBar) {
+        // The landing bar can be on with the rest of the overlay off.
+        const all = coachHudOf(jump.state, hill, metrics.progress(), true);
+        hud.landing = all?.landing ?? null;
       }
-      const bars = replay || settings.bars ? coachBarsOf(jump.state, metrics.progress()) : null;
       const gateCard = indicator && !replay && L.phase === PHASE.gate ? card(jump) : null;
-      if (hud.takeoff === null && hud.verdict === null && hud.lean === null && bars === null && gateCard === null) {
-        return null;
-      }
-      return { ...hud, bars, card: gateCard };
+      const shown = hud.takeoff ?? hud.verdict ?? hud.lean ?? hud.leanAfter ?? hud.landing ?? gateCard;
+      if (shown === null) return null;
+      return { ...hud, card: gateCard };
     },
     ghost(jump, fallback) {
       if ((replay || coachSettings().ghost) && coach.started() && !isJumpOver(jump)) return coach.state();

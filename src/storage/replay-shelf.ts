@@ -33,7 +33,7 @@ export type ShelfKind = "record" | "kept" | "recent" | "loaded";
 
 /** What a replay plays: a jump of this game from its seed and inputs, or a file of the original as it was. */
 type ShelfReplay =
-  | { kind: "own"; seed: number; inputs: string; scenery?: Scenery }
+  | { kind: "own"; seed: number; inputs: string; scenery?: Scenery; startWindMPerS?: number }
   | { kind: "original"; rpl: string; jumperName?: string };
 
 export interface ShelfEntry {
@@ -161,7 +161,15 @@ function asReplay(v: unknown): ShelfReplay | null {
     if (!isNumber(seed) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return null;
     if (!isText(inputs) || inputs.length > MAX_TEXT_CHARS.inputs || decodeInputs(inputs) === null) return null;
     const scenery = asScenery(field(v, "scenery"));
-    return scenery === undefined ? { kind, seed, inputs } : { kind, seed, inputs, scenery };
+    // Training mode: the wind the jump was set to start in.
+    const wind = field(v, "startWindMPerS");
+    return {
+      kind,
+      seed,
+      inputs,
+      ...(scenery === undefined ? {} : { scenery }),
+      ...(isNumber(wind) && Math.abs(wind) <= 10 ? { startWindMPerS: wind } : {}),
+    };
   }
   if (kind === "original") {
     const rpl = field(v, "rpl");
