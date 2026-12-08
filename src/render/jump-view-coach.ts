@@ -97,14 +97,17 @@ function drawLeanBar(fb: FrameBuffer, hud: CoachHud, at: JumperAt, frameNo: numb
   }
   if (hud.leanAfter !== null && hud.leanAfter !== undefined) {
     // After touchdown: where the lean was on average, and about what that cost.
-    const { errorRad, lossM } = hud.leanAfter;
+    const { errorRad, wobbleRad, lossM } = hud.leanAfter;
     const px = errorRad / RAD_PER_PX_GAP;
     const on = Math.abs(px) < 0.25 && lossM < 1;
     const c = lossM < 1 ? GOOD : lossM >= 5 ? BAD : WARN;
     fb.rect(x - 1, rowOf(errorRad), width + 2, 2, c);
     const sign = px >= 0 ? "+" : "-";
-    drawText(fb, x + width + 4, top, on ? "LEAN OK" : `LEAN ${sign}${Math.abs(px).toFixed(1)} PX`, c, BLACK);
-    drawText(fb, x + width + 4, top + 9, `LOST ${lossM.toFixed(lossM < 10 ? 1 : 0)} M`, c, BLACK);
+    // The mean, how far the lean swung about it, and what both cost: a swing costs as much as an offset.
+    const tx = x + width + 4;
+    drawText(fb, tx, top, on ? "LEAN OK" : `AVG ${sign}${Math.abs(px).toFixed(1)} PX`, c, BLACK);
+    drawText(fb, tx, top + 9, `WOBBLE ${(wobbleRad / RAD_PER_PX_GAP).toFixed(1)} PX`, c, BLACK);
+    drawText(fb, tx, top + 18, `LOST ${lossM.toFixed(lossM < 10 ? 1 : 0)} M`, c, BLACK);
   }
 }
 

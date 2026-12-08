@@ -78,6 +78,7 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
   let restSum = 0;
   let restCount = 0;
   let lossSum = 0;
+  let squareSum = 0;
   let prev: JumpSimState | null = null;
 
   return {
@@ -104,6 +105,7 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
         samples.push({ t: L.flightTimeS, lean: leanOf(L), target });
         if (plan !== null && L.flightTimeS >= plan.earlyFlightS) {
           restSum += leanOf(L) - target;
+          squareSum += (leanOf(L) - target) ** 2;
           lossSum += leanLossM(hillId ?? "", kPointM, leanOf(L) - target);
           restCount++;
         }
@@ -123,6 +125,9 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
        * (so leaning too much and too little do not cancel out), averaged over the frames.
        */
       restLossM: restCount === 0 ? null : lossSum / restCount,
+      /** How far the lean swung about its own mean (standard deviation), after the first second. */
+      restWobbleRad:
+        restCount === 0 ? null : Math.sqrt(Math.max(0, squareSum / restCount - (restSum / restCount) ** 2)),
     }),
     result(s: JumpSimState): JumpMetrics {
       const p = plan ?? coachPlan(kPointM, windAlong(s.wind), hillId);

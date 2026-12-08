@@ -22,7 +22,7 @@ export interface CoachHud {
   /** In the flight: the lean now and the lean to hold. */
   lean: { lean: number; target: number; tolerance: number; tooMuch: boolean } | null;
   /** From touchdown on: the mean lean error after the first second, and about what the lean cost. */
-  leanAfter?: { errorRad: number; lossM: number } | null;
+  leanAfter?: { errorRad: number; wobbleRad: number; lossM: number } | null;
   /** From touchdown on, when asked for: the landing preparation against the 0.4 s the judges like best. */
   landing?: { prepS: number; idealS: number } | null;
   /** Lines of the hill card at the gate: the plan, and how the session went. */
@@ -38,6 +38,7 @@ export interface CoachProgress {
   targetLeanRad: number | null;
   restErrorRad: number | null;
   restLossM: number | null;
+  restWobbleRad: number | null;
 }
 
 export function coachHudOf(
@@ -67,7 +68,10 @@ export function coachHudOf(
       inFlight && target !== null
         ? { lean: leanOf(L), target, tolerance: LEAN_TOLERANCE_RAD, tooMuch: leanOf(L) >= LEAN_TOO_MUCH_RAD }
         : null,
-    leanAfter: down && rest !== null && lost !== null ? { errorRad: rest, lossM: lost } : null,
+    leanAfter:
+      down && rest !== null && lost !== null
+        ? { errorRad: rest, wobbleRad: progress.restWobbleRad ?? 0, lossM: lost }
+        : null,
     landing:
       landingBar && down && L.phase >= PHASE.landing ? { prepS: L.landingPrepS, idealS: IDEAL_LANDING_PREP_S } : null,
   };
