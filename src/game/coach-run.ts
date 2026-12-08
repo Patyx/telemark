@@ -3,13 +3,13 @@ import { jumpRunning, stepFrame, type JumpSetup, type JumpSimState } from "../si
 import type { WindState } from "../sim/wind";
 import { coachHands } from "./coach";
 import type { HillChoice } from "./hill-choice";
-import { startTrainingJump } from "./training-session";
+import type { TrainingJump } from "./training-session";
 
 /** A coach jump that does not stop within this many frames is cut here (a jump is 900 to 1600 frames). */
 const MAX_COACH_FRAMES = 8000;
 
 /**
- * Training mode: the coach's jump beside the player's. It starts from the same seed, leaves the gate in the same
+ * Training mode: the coach's jump beside the player's. It starts from the same state, leaves the gate in the same
  * frame as the player, and flies in the player's wind frame by frame, so the two are compared in the same air.
  * Once the player's jump has stopped, the coach's carries on in its own wind (it lands later than a short jump).
  */
@@ -26,10 +26,10 @@ export interface CoachRun {
   finish: () => JumpSimState;
 }
 
-export function createCoachRun(hill: HillChoice, seed: number): CoachRun {
+/** The coach's run beside the player's jump that starts as `start` does (a fresh jump, or a replay's start). */
+export function createCoachRun(hill: HillChoice, start: Pick<TrainingJump, "setup" | "state">): CoachRun {
   const trace: WindState[] = [];
   let gate: number | null = null;
-  const start = startTrainingJump(hill, seed);
   const setup: JumpSetup = { ...start.setup, windOf: (frame) => trace[frame] };
   let state = start.state;
   const hands = coachHands(

@@ -24,14 +24,39 @@ export interface CoachTrack {
   ghost: (jump: TrainingJump, fallback: JumpSimState | null) => JumpSimState | null;
 }
 
-export function createCoachTrack(hill: HillChoice, first: TrainingJump): CoachTrack {
-  let coach: CoachRun = createCoachRun(hill, first.seed);
+/**
+ * `replay`: the track of a replay. It shows the indicator and the coach's ghost whatever the settings (a jump made
+ * blind is reviewed with them), and logs nothing: the jump was logged when it was made.
+ */
+export function createCoachTrack(hill: HillChoice, first: TrainingJump, replay = false): CoachTrack {
+  let coach: CoachRun = createCoachRun(hill, first);
   let metrics = createMetricsCollector(hill.profile, hill.kPointM, hill.id);
   /** Said once the jump is over: the coach's distance in the same wind. */
   let coachLine: CoachHud["verdict"] = null;
+  let coachDone = false;
+  /** Plays the coach's jump to its end once, sets the line said after the jump, and gives the coach's result. */
+  const settleCoach = (result: { distanceM: number; fell: boolean }) => {
+    coachDone = true;
+    let coachEnd: JumpSimState | null = null;
+    try {
+      coachEnd = coach.finish();
+    } catch {
+      coachEnd = null;
+    }
+    const coachResult =
+      coachEnd === null
+        ? null
+        : { distanceM: coachEnd.logic.distanceM, points: coachEnd.logic.points, fell: coachEnd.logic.fallType !== 0 };
+    if (coachResult !== null && !coachResult.fell && coachResult.distanceM > 0) {
+      const behindM = coachResult.distanceM - result.distanceM;
+      coachLine = { text: `COACH ${coachResult.distanceM.toFixed(1)} M`, good: !result.fell && behindM <= 1 };
+    }
+    return coachResult;
+  };
   return {
     restart(jump) {
-      coach = createCoachRun(hill, jump.seed);
+      coach = createCoachRun(hill, jump);
+      coachDone = false;
       metrics = createMetricsCollector(hill.profile, hill.kPointM, hill.id);
       coachLine = null;
     },
@@ -43,20 +68,8 @@ export function createCoachTrack(hill: HillChoice, first: TrainingJump): CoachTr
       coach.follow(jump.state.logic.frame);
     },
     finish(jump, result, contest) {
-      let coachEnd: JumpSimState | null = null;
-      try {
-        coachEnd = coach.finish();
-      } catch {
-        coachEnd = null;
-      }
-      const coachResult =
-        coachEnd === null
-          ? null
-          : { distanceM: coachEnd.logic.distanceM, points: coachEnd.logic.points, fell: coachEnd.logic.fallType !== 0 };
-      if (coachResult !== null && !coachResult.fell && coachResult.distanceM > 0) {
-        const behindM = coachResult.distanceM - result.distanceM;
-        coachLine = { text: `COACH ${coachResult.distanceM.toFixed(1)} M`, good: !result.fell && behindM <= 1 };
-      }
+      const coachResult = settleCoach(result);
+      if (replay) return;
       void JUMP_LOG.append({
         v: 1,
         at: new Date().toISOString(),
@@ -73,13 +86,17 @@ export function createCoachTrack(hill: HillChoice, first: TrainingJump): CoachTr
       });
     },
     hud(jump) {
-      if (!coachSettings().indicator) return null;
-      if (jump.state.logic.finished)
+      if (!replay && !coachSettings().indicator) return null;
+      const L = jump.state.logic;
+      if (L.finished) {
+        // As in the jump itself: the coach is settled once the jumper stands still, with all of the player's wind.
+        if (replay && !coachDone && isJumpOver(jump)) settleCoach({ distanceM: L.distanceM, fell: L.fallType !== 0 });
         return coachLine === null ? null : { takeoff: null, verdict: coachLine, lean: null };
+      }
       return coachHudOf(jump.state, hill.profile, metrics.progress());
     },
     ghost(jump, fallback) {
-      if (coachSettings().ghost && coach.started() && !isJumpOver(jump)) return coach.state();
+      if ((replay || coachSettings().ghost) && coach.started() && !isJumpOver(jump)) return coach.state();
       return fallback;
     },
   };

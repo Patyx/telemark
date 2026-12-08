@@ -304,6 +304,9 @@ const MAX_REPLAY_FRAMES = 6000;
 function createReplayRun(hill: HillChoice, source: ReplaySource, c: () => RunContext, sounds: JumpSounds): ReplayRun {
   const start = () => source.start(hill);
   let jump = start();
+  // Training mode: the indicator and the coach's ghost in the replay, as the jump went (not for a computer jumper).
+  const coach = createCoachTrack(hill, jump, true);
+  const coached = () => !c().live.contestCpu;
   let newRecord = false;
   /** Whether the end of the replay has been told, with the notes and what a press does now. */
   let toldOver = false;
@@ -323,6 +326,7 @@ function createReplayRun(hill: HillChoice, source: ReplaySource, c: () => RunCon
   };
   const restart = () => {
     jump = start();
+    coach.restart(jump);
     newRecord = false;
     toldOver = false;
     sounds.reset();
@@ -330,8 +334,9 @@ function createReplayRun(hill: HillChoice, source: ReplaySource, c: () => RunCon
   };
   return {
     step(steps) {
-      const stepped = stepJump(jump, { steps, leftHeld: false, record: undefined }, takeFrame);
+      const stepped = stepJump(jump, { steps, leftHeld: false, record: undefined }, takeFrame, coach.seeFrame);
       jump = stepped.jump;
+      coach.follow(jump);
       playCues(stepped.cues, c(), false);
       if (stepped.touchdown) {
         newRecord = source.newRecord;
@@ -348,17 +353,25 @@ function createReplayRun(hill: HillChoice, source: ReplaySource, c: () => RunCon
       return { over: isJumpOver(jump), clock: presentationFrame(jump) };
     },
     restart,
-    now: () => ({ jump, newRecord, previousRecordM: null, ghost: null, coach: null }),
+    now: () => ({
+      jump,
+      newRecord,
+      previousRecordM: null,
+      ghost: coached() ? coach.ghost(jump, null) : null,
+      coach: coached() ? coach.hud(jump) : null,
+    }),
     ended,
     position: () => ({ frame: Math.min(presentationFrame(jump), lengthOf()), length: lengthOf() }),
     seek(frame) {
       const target = Math.min(Math.max(1, Math.round(frame)), lengthOf());
       jump = start();
+      coach.restart(jump);
       newRecord = false;
       while (jump.state.logic.frame < target && !isJumpOver(jump)) {
         const steps = Math.min(SEEK_CHUNK_FRAMES, target - jump.state.logic.frame);
-        const stepped = stepJump(jump, { steps, leftHeld: false, record: undefined }, takeFrame);
+        const stepped = stepJump(jump, { steps, leftHeld: false, record: undefined }, takeFrame, coach.seeFrame);
         jump = stepped.jump;
+        coach.follow(jump);
         if (stepped.touchdown) newRecord = source.newRecord;
       }
       // What was passed in silence is not told or played again; the end is told when it comes.
