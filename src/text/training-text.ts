@@ -2,14 +2,15 @@
 export const TRAINING_TEXT = {
   menu: "Training log",
   title: "Training log",
-  indicatorSwitch: "Bars by the jumper: takeoff under him, lean beside him (key I on the hill)",
+  indicatorSwitch: "Takeoff bar under the jumper (key I on the hill)",
+  leanSwitch: "Lean bar beside the jumper (key L)",
   ghostSwitch: "Coach ghost in your wind (key G on the hill)",
   sameTakeoffSwitch: "Orange ghost: your own takeoff, then a perfect flight (key T)",
   landingSwitch: "Landing bar under the takeoff bar (key B)",
   beepSwitch: "Takeoff beeps: three beeps, press on the high one (key M)",
   keysTitle: "Keys on the hill",
   keys: [
-    "I indicator, G coach ghost, T your-takeoff ghost, B landing bar, M takeoff beeps",
+    "I takeoff bar, L lean bar, G coach ghost, T your-takeoff ghost, B landing bar, M takeoff beeps",
     "W: jump again in the same wind as the last jump",
     "[ and ]: previous and next hill by K point, H: list of hills",
     "P: watch the last jump with the full overlay, S: keep it",
@@ -17,7 +18,8 @@ export const TRAINING_TEXT = {
   /** The ESC menu's training block: each key, what it does, and whether it is on now. */
   menuTitle: "Training",
   keyRows: [
-    ["I", "Bars by the jumper (takeoff, lean)", "indicator"],
+    ["I", "Takeoff bar", "indicator"],
+    ["L", "Lean bar", "leanBar"],
     ["G", "Coach ghost in your wind", "ghost"],
     ["T", "Orange ghost: your takeoff, perfect flight", "sameTakeoffGhost"],
     ["B", "Landing bar", "landingBar"],

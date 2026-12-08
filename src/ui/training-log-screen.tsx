@@ -160,14 +160,8 @@ export function TrainingLogScreen({ onBack, focusOnEntry }: Props) {
         {T.title}
       </h1>
       <div className="settings-group">
-        <label className="settings-check">
-          <input
-            type="checkbox"
-            checked={settings.indicator}
-            onChange={(e) => setCoachSettings({ indicator: e.currentTarget.checked })}
-          />
-          <span>{T.indicatorSwitch}</span>
-        </label>
+        <SwitchBox on={settings.indicator} label={T.indicatorSwitch} set={(v) => setCoachSettings({ indicator: v })} />
+        <SwitchBox on={settings.leanBar} label={T.leanSwitch} set={(v) => setCoachSettings({ leanBar: v })} />
         <label className="settings-check">
           <input
             type="checkbox"

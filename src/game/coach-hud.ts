@@ -2,7 +2,7 @@ import type { HillProfile } from "../sim/hill-profile";
 import { PHASE } from "../sim/jump-logic";
 import type { JumpSimState } from "../sim/jump-sim";
 import { framesToLip, LEAN_TOLERANCE_RAD, LEAN_TOO_MUCH_RAD, leanOf, type CoachPlan } from "./coach";
-import { leanLossM } from "./lean-cost";
+import { takeoffLossM } from "./lean-cost";
 
 /**
  * Training mode: what the coaching overlay shows in a frame. The bars sit by the jumper and stay until the next
@@ -10,12 +10,18 @@ import { leanLossM } from "./lean-cost";
  */
 export interface CoachHud {
   /** From the crouch on: frames to the lip while the press is still to come, the plan's press point, the press. */
-  takeoff: { framesToLip: number | null; aimFrames: number; pressedAt: number | null } | null;
+  takeoff: {
+    framesToLip: number | null;
+    aimFrames: number;
+    pressedAt: number | null;
+    /** About the metres the press cost; null before it, or on a hill not measured. */
+    lossM: number | null;
+  } | null;
   /** Once the jump is over: the coach's distance in the same wind (upper left). */
   verdict: { text: string; good: boolean } | null;
   /** In the flight: the lean now and the lean to hold. */
   lean: { lean: number; target: number; tolerance: number; tooMuch: boolean } | null;
-  /** From touchdown on: the mean lean error after the first second, and about what it cost. */
+  /** From touchdown on: the mean lean error after the first second, and about what the lean cost. */
   leanAfter?: { errorRad: number; lossM: number } | null;
   /** From touchdown on, when asked for: the landing preparation against the 0.4 s the judges like best. */
   landing?: { prepS: number; idealS: number } | null;
@@ -31,6 +37,7 @@ export interface CoachProgress {
   pressFramesBeforeLip: number | null;
   targetLeanRad: number | null;
   restErrorRad: number | null;
+  restLossM: number | null;
 }
 
 export function coachHudOf(
@@ -47,18 +54,20 @@ export function coachHudOf(
   const down = !s.jumper.airborne && L.flightTimeS > 0;
   const target = progress.targetLeanRad;
   const rest = progress.restErrorRad;
+  const lost = progress.restLossM;
   return {
     takeoff: {
       framesToLip: onInrun && pressedAt === null ? framesToLip(s.jumper, hill.profile) : null,
       aimFrames: plan.aimFrames,
       pressedAt,
+      lossM: pressedAt === null ? null : takeoffLossM(hill.id, pressedAt - plan.aimFrames),
     },
     verdict: null,
     lean:
       inFlight && target !== null
         ? { lean: leanOf(L), target, tolerance: LEAN_TOLERANCE_RAD, tooMuch: leanOf(L) >= LEAN_TOO_MUCH_RAD }
         : null,
-    leanAfter: down && rest !== null ? { errorRad: rest, lossM: leanLossM(hill.id, hill.kPointM, rest) } : null,
+    leanAfter: down && rest !== null && lost !== null ? { errorRad: rest, lossM: lost } : null,
     landing:
       landingBar && down && L.phase >= PHASE.landing ? { prepS: L.landingPrepS, idealS: IDEAL_LANDING_PREP_S } : null,
   };

@@ -159,15 +159,15 @@ export function createCoachTrack(hill: HillChoice, first: TrainingJump, replay =
       const L = jump.state.logic;
       // As in the jump itself: the coach is settled once the jumper stands still, with all of the player's wind.
       if (replay && !coachDone && isJumpOver(jump)) settleCoach({ distanceM: L.distanceM, fell: L.fallType !== 0 });
-      let hud: CoachHud = { takeoff: null, verdict: null, lean: null };
-      if (indicator) {
-        hud = coachHudOf(jump.state, hill, metrics.progress(), settings.landingBar) ?? hud;
-        if (L.finished) hud.verdict = coachLine;
-      } else if (settings.landingBar) {
-        // The landing bar can be on with the rest of the overlay off.
-        const all = coachHudOf(jump.state, hill, metrics.progress(), true);
-        hud.landing = all?.landing ?? null;
-      }
+      const all = coachHudOf(jump.state, hill, metrics.progress(), settings.landingBar);
+      const lean = replay || settings.leanBar;
+      const hud: CoachHud = {
+        takeoff: indicator ? (all?.takeoff ?? null) : null,
+        verdict: indicator && L.finished ? coachLine : null,
+        lean: lean ? (all?.lean ?? null) : null,
+        leanAfter: lean ? (all?.leanAfter ?? null) : null,
+        landing: all?.landing ?? null,
+      };
       const gateCard = indicator && !replay && L.phase === PHASE.gate ? card(jump) : null;
       const shown = hud.takeoff ?? hud.verdict ?? hud.lean ?? hud.leanAfter ?? hud.landing ?? gateCard;
       if (shown === null) return null;

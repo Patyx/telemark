@@ -118,3 +118,61 @@ export function leanLossM(hillId: string, kPointM: number, errorRad: number): nu
   const px = errorRad / RAD_PER_GAP_PX;
   return (px < 0 ? less : more) * px * px;
 }
+
+/**
+ * Training mode: what a takeoff off the plan's frame costs on the original's hills, in metres, for a press 2 and 1
+ * frames early and 1 and 2 frames late (the coach's jump in 90 winds). Further off, the 2-frame cost grows with the
+ * square of the error.
+ */
+const TAKEOFF_COST_M: Readonly<Record<string, readonly [number, number, number, number]>> = {
+  "original-1": [6.9, 3.3, 0.4, 1.6],
+  "original-2": [3.5, 0.1, 0.9, 3.2],
+  "original-3": [7.6, 2.7, 1.0, 2.8],
+  "original-4": [7.6, 3.9, 0.1, 1.1],
+  "original-5": [4.4, 2.0, 0.4, 1.1],
+  "original-6": [11.4, 4.7, 0.0, 1.4],
+  "original-7": [12.5, 5.5, 0.5, 1.5],
+  "original-8": [5.1, 2.0, 0.5, 1.4],
+  "original-9": [2.8, 0.1, 0.5, 2.0],
+  "original-10": [7.8, 3.4, 0.5, 1.8],
+  "original-11": [7.8, 3.2, 0.1, 0.7],
+  "original-12": [4.0, 1.7, 0.4, 1.1],
+  "original-13": [4.9, 2.2, 0.1, 0.4],
+  "original-14": [4.8, 0.0, 1.6, 5.1],
+  "original-15": [5.0, 2.4, 0.5, 1.3],
+  "original-16": [4.9, 0.0, 1.8, 5.3],
+  "original-17": [5.2, 1.7, 0.6, 2.0],
+  "original-18": [4.3, 2.1, 0.4, 1.2],
+  "original-19": [5.2, 0.0, 1.4, 3.9],
+  "original-20": [7.4, 3.3, 0.2, 1.1],
+  "original-21": [0.0, 0.0, 1.2, 2.9],
+  "original-22": [7.5, 3.5, 0.8, 2.3],
+  "original-23": [12.6, 5.1, 0.2, 1.0],
+  "original-24": [2.4, 0.0, 0.7, 2.2],
+  "original-25": [3.5, 0.5, 0.4, 1.9],
+  "original-26": [6.3, 2.7, 0.7, 2.3],
+  "original-27": [19.3, 6.1, 0.6, 1.3],
+  "original-28": [2.7, 0.1, 0.4, 1.3],
+  "original-29": [8.5, 3.4, 1.1, 2.9],
+  "original-30": [3.3, 0.0, 0.7, 1.8],
+  "original-31": [9.4, 4.0, 0.3, 1.1],
+  "original-32": [2.9, 0.5, 0.6, 2.1],
+  "original-33": [10.6, 3.2, 0.7, 2.1],
+  "original-34": [5.0, 2.0, 0.6, 2.0],
+  "original-35": [6.1, 2.3, 0.5, 1.8],
+  "original-36": [5.8, 2.1, 0.4, 1.3],
+  "original-37": [5.3, 2.1, 0.6, 1.9],
+};
+
+/** About how many metres a press `errorFrames` off the plan cost (positive: early); null for a hill not measured. */
+export function takeoffLossM(hillId: string, errorFrames: number): number | null {
+  const c = TAKEOFF_COST_M[hillId];
+  if (c === undefined) return null;
+  const [early2, early1, late1, late2] = c;
+  const f = Math.abs(errorFrames);
+  const one = errorFrames > 0 ? early1 : late1;
+  const two = errorFrames > 0 ? early2 : late2;
+  if (f <= 1) return one * f;
+  if (f <= 2) return one + (two - one) * (f - 1);
+  return two * (f / 2) ** 2;
+}

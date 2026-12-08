@@ -3,8 +3,10 @@
  * save's format stays as the game has it.
  */
 export interface CoachSettings {
-  /** The takeoff bar under the jumper and the lean bar beside him. */
+  /** The takeoff bar under the jumper (and the hill card at the gate). */
   indicator: boolean;
+  /** The thin lean bar just right of the jumper. */
+  leanBar: boolean;
   /** The coach's jump, in the player's wind, drawn as a ghost (instead of the record's). */
   ghost: boolean;
   /** A second coach that copies the player's takeoff to the frame and then flies the plan (an orange ghost). */
@@ -20,6 +22,7 @@ export interface CoachSettings {
 const KEY = "telemark-coach";
 const DEFAULTS: CoachSettings = {
   indicator: true,
+  leanBar: true,
   ghost: true,
   sameTakeoffGhost: false,
   landingBar: false,
@@ -55,6 +58,7 @@ function read(): CoachSettings {
       const parsed: unknown = JSON.parse(raw);
       return {
         indicator: flag(parsed, "indicator"),
+        leanBar: flag(parsed, "leanBar"),
         ghost: flag(parsed, "ghost"),
         sameTakeoffGhost: flag(parsed, "sameTakeoffGhost"),
         landingBar: flag(parsed, "landingBar"),
@@ -91,6 +95,7 @@ export function onCoachSettings(listener: (s: CoachSettings) => void): () => voi
 /** The training keys on the hill and the switch each turns over. */
 export const COACH_KEYS: Readonly<Record<string, Flag>> = {
   KeyI: "indicator",
+  KeyL: "leanBar",
   KeyG: "ghost",
   KeyT: "sameTakeoffGhost",
   KeyB: "landingBar",

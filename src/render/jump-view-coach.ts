@@ -1,6 +1,6 @@
 import type { CoachHud } from "../game/coach-hud";
 import { FrameBuffer } from "./frame-buffer";
-import { drawText } from "./pixel-font";
+import { drawText, textWidth } from "./pixel-font";
 
 /**
  * Training mode: the coaching overlay. The bars sit by the jumper, where the eye already is, and stay until the
@@ -29,10 +29,13 @@ export interface JumperAt {
   y: number;
 }
 
-/** The small bars under the jumper: half their width either side of the plan, which is the middle. */
-const SMALL_BAR = { below: 16, halfWidth: 18, height: 3, gap: 12 } as const;
+/**
+ * The bars under the jumper: half their width either side of the plan, which is the middle; the label under each.
+ * The takeoff bar is long and slow: its marker takes 0.6 s (42 frames) to reach the middle, more than a reaction.
+ */
+const SMALL_BAR = { below: 20, halfWidth: 70, height: 3, gap: 22 } as const;
 /** Frames from the middle to an end of the takeoff bar (left: early, right: late). */
-const TAKEOFF_SPAN_FRAMES = 6;
+const TAKEOFF_SPAN_FRAMES = 42;
 /** Seconds of landing preparation from the middle to an end of its bar (left: long, right: short). */
 const LANDING_SPAN_S = 0.3;
 
@@ -45,7 +48,7 @@ function smallBar(fb: FrameBuffer, cx: number, y: number, offset: number | null,
     const at = cx + Math.round(Math.max(-1, Math.min(1, offset)) * halfWidth);
     fb.rect(at - 1, y - 1, 3, height + 2, c);
   }
-  if (label !== "") drawText(fb, cx + halfWidth + 4, y - 2, label, c, BLACK);
+  if (label !== "") drawText(fb, cx - Math.round(textWidth(label) / 2), y + height + 3, label, c, BLACK);
 }
 
 function drawTakeoffBar(fb: FrameBuffer, t: NonNullable<CoachHud["takeoff"]>, at: JumperAt): void {
@@ -60,7 +63,8 @@ function drawTakeoffBar(fb: FrameBuffer, t: NonNullable<CoachHud["takeoff"]>, at
   const error = t.pressedAt - t.aimFrames;
   const onTime = Math.abs(error) <= 0.5;
   const frames = Math.max(1, Math.round(Math.abs(error)));
-  const label = onTime ? "OK" : `${frames} ${error > 0 ? "EARLY" : "LATE"}`;
+  const cost = t.lossM === null || t.lossM < 0.5 ? "" : ` -${t.lossM.toFixed(t.lossM < 10 ? 1 : 0)} M`;
+  const label = onTime ? "TAKEOFF OK" : `${frames} ${error > 0 ? "EARLY" : "LATE"}${cost}`;
   smallBar(fb, cx, y, -error / TAKEOFF_SPAN_FRAMES, onTime ? GOOD : frames >= 2 ? BAD : WARN, label);
 }
 
@@ -95,12 +99,12 @@ function drawLeanBar(fb: FrameBuffer, hud: CoachHud, at: JumperAt, frameNo: numb
     // After touchdown: where the lean was on average, and about what that cost.
     const { errorRad, lossM } = hud.leanAfter;
     const px = errorRad / RAD_PER_PX_GAP;
-    const on = Math.abs(px) < 0.25;
-    const c = on ? GOOD : lossM >= 5 ? BAD : WARN;
+    const on = Math.abs(px) < 0.25 && lossM < 1;
+    const c = lossM < 1 ? GOOD : lossM >= 5 ? BAD : WARN;
     fb.rect(x - 1, rowOf(errorRad), width + 2, 2, c);
     const sign = px >= 0 ? "+" : "-";
-    drawText(fb, x + width + 4, top, on ? "LEAN OK" : `${sign}${Math.abs(px).toFixed(1)} PX`, c, BLACK);
-    drawText(fb, x + width + 4, top + 9, `~${lossM < 0.5 ? "0" : lossM.toFixed(lossM < 10 ? 1 : 0)} M`, c, BLACK);
+    drawText(fb, x + width + 4, top, on ? "LEAN OK" : `LEAN ${sign}${Math.abs(px).toFixed(1)} PX`, c, BLACK);
+    drawText(fb, x + width + 4, top + 9, `LOST ${lossM.toFixed(lossM < 10 ? 1 : 0)} M`, c, BLACK);
   }
 }
 

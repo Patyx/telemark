@@ -13,6 +13,7 @@ import {
   type CoachPlan,
   type WindClass,
 } from "./coach";
+import { leanLossM } from "./lean-cost";
 
 /** Training mode: what one jump did, measured against the coach's plan. Kept in the jump log. */
 export interface JumpMetrics {
@@ -45,6 +46,8 @@ export interface JumpMetrics {
   landingPrepS: number;
   /** Both buttons in the frame the landing preparation started. */
   twoFootedLanding: boolean | null;
+  /** About the metres the lean cost after the first second: the cost of each frame's error, averaged. */
+  leanLossM?: number | null;
   /** Every 5th frame of the flight: [flight time s, lean rad, target rad, wind along the hill m/s]. */
   trace?: [number, number, number, number][];
 }
@@ -74,6 +77,7 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
   const trace: [number, number, number, number][] = [];
   let restSum = 0;
   let restCount = 0;
+  let lossSum = 0;
   let prev: JumpSimState | null = null;
 
   return {
@@ -100,6 +104,7 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
         samples.push({ t: L.flightTimeS, lean: leanOf(L), target });
         if (plan !== null && L.flightTimeS >= plan.earlyFlightS) {
           restSum += leanOf(L) - target;
+          lossSum += leanLossM(hillId ?? "", kPointM, leanOf(L) - target);
           restCount++;
         }
         if (samples.length % 5 === 1) trace.push([r3(L.flightTimeS), r3(leanOf(L)), r3(target), r3(windAlong(s.wind))]);
@@ -113,6 +118,11 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
       targetLeanRad: target,
       /** Mean lean minus target so far, after the first second of the flight; null before it. */
       restErrorRad: restCount === 0 ? null : restSum / restCount,
+      /**
+       * About the metres the lean has cost so far, after the first second: each frame's error priced on its own
+       * (so leaning too much and too little do not cancel out), averaged over the frames.
+       */
+      restLossM: restCount === 0 ? null : lossSum / restCount,
     }),
     result(s: JumpSimState): JumpMetrics {
       const p = plan ?? coachPlan(kPointM, windAlong(s.wind), hillId);
@@ -142,6 +152,7 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number, hillI
         flightTimeS: s.logic.flightTimeS,
         landingPrepS: s.logic.landingPrepS,
         twoFootedLanding: twoFooted,
+        leanLossM: restCount === 0 ? null : lossSum / restCount,
         trace,
       };
     },
