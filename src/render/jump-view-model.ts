@@ -48,6 +48,8 @@ export interface JumpViewModel {
   over: boolean;
   /** Hill record distance, drawn as a line on the landing hill. */
   recordM?: number;
+  /** Training mode: the office record, a line of its own on the landing hill and a label under the hill's name. */
+  officeM?: number;
   /** The jump of the hill's record at the same moment, drawn as a ghost beside the jumper. */
   ghost?: JumpSimState;
   /** This jump set a new hill record. */

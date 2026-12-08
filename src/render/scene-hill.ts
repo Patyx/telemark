@@ -18,6 +18,8 @@ const NEAR_FENCE_POST_EVERY = 130;
 const FENCE_AFTER_TAKEOFF_M = 1;
 /** Marks are measured from the takeoff along the slope, 0.15 m further than their distance; the record 0.1 m more. */
 const MARK_EXTRA_M = 0.15;
+/** Training mode: the office record's line (palette index). */
+const OFFICE_LINE_COLOUR = 0x58;
 const RECORD_EXTRA_M = 0.1;
 /** A record of 0 puts its line out of sight. */
 const NO_RECORD_M = 10000;
@@ -27,7 +29,13 @@ const MARK_SPACING_M = 5;
  * Colours of the lines on the landing hill (palette indices): marks every 5 m, the K point, the hill record, and
  * this project's line of the distance that would lead a competition, in the yellow of the original's bar texts.
  */
-export const LINE_COLOUR = { mark: 0x54, kPoint: 0x4b, record: 0x6b, target: 0x79 } as const;
+export const LINE_COLOUR = {
+  mark: 0x54,
+  kPoint: 0x4b,
+  record: 0x6b,
+  target: 0x79,
+  office: OFFICE_LINE_COLOUR,
+} as const;
 
 /** What a hill shows on its landing hill and fences (from its definition in the original). */
 export interface HillMarks {
@@ -50,7 +58,7 @@ export interface DistanceLine {
  * The lines the original draws across the landing hill: the marks, then the K point, then the hill record; in a
  * competition, last and so over the others, the distance that would lead (`targetM`), measured as the K point is.
  */
-export function distanceLines(marks: HillMarks, recordM: number, targetM?: number): DistanceLine[] {
+export function distanceLines(marks: HillMarks, recordM: number, targetM?: number, officeM?: number): DistanceLine[] {
   const lines: DistanceLine[] = [];
   for (let k = 0; k < marks.markCount; k++) {
     lines.push({ distanceM: marks.firstMarkM + MARK_SPACING_M * k + MARK_EXTRA_M, colour: LINE_COLOUR.mark });
@@ -58,6 +66,9 @@ export function distanceLines(marks: HillMarks, recordM: number, targetM?: numbe
   lines.push({ distanceM: marks.kPointM + MARK_EXTRA_M, colour: LINE_COLOUR.kPoint });
   const record = recordM > 0 ? recordM : NO_RECORD_M;
   lines.push({ distanceM: record + RECORD_EXTRA_M + MARK_EXTRA_M, colour: LINE_COLOUR.record });
+  // Training mode: the office's record, a line of its own beside the player's.
+  if (officeM !== undefined)
+    lines.push({ distanceM: officeM + RECORD_EXTRA_M + MARK_EXTRA_M, colour: LINE_COLOUR.office });
   if (targetM !== undefined) lines.push({ distanceM: targetM + MARK_EXTRA_M, colour: LINE_COLOUR.target });
   return lines;
 }

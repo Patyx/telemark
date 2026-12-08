@@ -7,7 +7,7 @@ import type { JumpSimState } from "../sim/jump-sim";
 import { FrameBuffer } from "./frame-buffer";
 import { drawSnowfall } from "./jump-view-snowfall";
 import { BAR_HEIGHT_PX, drawBar, drawNotes, drawStartLight, drawWindBox, prompt } from "./jump-view-hud";
-import { drawCoach } from "./jump-view-coach";
+import { drawCoach, drawRecordLabels } from "./jump-view-coach";
 import { drawGhost } from "./jump-view-ghost";
 import { drawHillScene, jumperInPicture } from "./jump-view-scene";
 import { DEFAULT_HILL_LOOK, type HillLook } from "./hill-look";
@@ -189,6 +189,7 @@ function drawScene(fb: FrameBuffer, m: JumpViewModel, scenery: Scenery): void {
       leader: m.leader ?? false,
       recordM: m.recordM ?? 0,
       ...(targetM === null ? {} : { targetM }),
+      ...(m.officeM === undefined ? {} : { officeM: m.officeM }),
       pixelWidth: SQUARE_PIXEL_WIDTH,
       ...(scenery.lighting === "day" ? {} : { floodlights: scenery.lighting }),
       ...(m.ghost === undefined ? {} : { ghost: m.ghost, drawGhost: (f, g, a) => drawGhost(f, h, g, a) }),
@@ -228,6 +229,7 @@ function drawScene(fb: FrameBuffer, m: JumpViewModel, scenery: Scenery): void {
   drawStartLight(fb, s);
   drawNeededToLead(fb, m);
   if (m.coach !== undefined) drawCoach(fb, m.coach, m.frame);
+  drawRecordLabels(fb, m);
   const finished = s.logic.finished;
   const notesShown = notesShownBy(s.logic, m.frame);
   const lines = prompt(m, nextJumpAllowed(s.logic, m.frame));

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { CoachHud } from "../game/coach-hud";
 import { coachSettings, setCoachSettings } from "../game/coach-settings";
+import { officeRecordM } from "../game/office-records";
 import { planSteps } from "../game/fixed-step";
 import type { HillChoice } from "../game/hill-choice";
 import { MARK_FIRST_JUMP_FRAME, markOnce } from "../game/performance-marks";
@@ -61,6 +62,7 @@ const lookOf = (runs: Pick<RunSwitch, "jumperName" | "scenery">, live: LiveProps
 /** Draws a frame of the jump into the picture, as the player has the screen set up. */
 function drawFrame(picture: JumpPicture, hill: HillChoice, live: LiveProps, v: FrameView): void {
   const best = live.record;
+  const office = officeRecordM(hill.id);
   drawJumpView(picture.fb, {
     profile: hill.profile,
     kPointM: hill.kPointM,
@@ -83,6 +85,7 @@ function drawFrame(picture: JumpPicture, hill: HillChoice, live: LiveProps, v: F
     ...(live.contestLeader ? { leader: true } : {}),
     windDriftM: v.jump.windDriftM,
     ...(best === undefined ? {} : { recordM: best.distanceM }),
+    ...(office === null ? {} : { officeM: office }),
     ...(v.ghost === null ? {} : { ghost: v.ghost }),
     ...(v.coach === null ? {} : { coach: v.coach }),
     // The competition's values belong to the jump being made, not to a replay of it.

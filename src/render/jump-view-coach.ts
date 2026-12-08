@@ -82,3 +82,31 @@ export function drawCoach(fb: FrameBuffer, hud: CoachHud, frameNo: number): void
   }
   if (hud.lean !== null) drawLean(fb, hud.lean, frameNo);
 }
+
+/** Training mode: the labels in the colours of their lines on the hill (office green, the player's own blue). */
+const OFFICE_INK = rgb(90, 225, 90);
+const LOCAL_INK = rgb(130, 150, 255);
+
+/**
+ * Training mode: which line is which, at the gate and after the landing, in the lower left above the prompts:
+ * the office record and the player's own, and after a jump how far it was from each.
+ */
+export function drawRecordLabels(
+  fb: FrameBuffer,
+  m: { officeM?: number; recordM?: number; state: { logic: { phase: number; finished: boolean; distanceM: number } } },
+): void {
+  if (m.officeM === undefined) return;
+  const L = m.state.logic;
+  const atGate = L.phase <= 2;
+  if (!atGate && !L.finished) return;
+  const y = TOP + (L.finished ? 10 : 0);
+  const diff = (best: number) => {
+    const d = L.distanceM - best;
+    return `${d >= 0 ? "+" : ""}${d.toFixed(2)}`;
+  };
+  const after = L.finished && L.distanceM > 0;
+  drawText(fb, LEFT, y, `OFFICE ${m.officeM.toFixed(2)}${after ? ` ${diff(m.officeM)}` : ""}`, OFFICE_INK, BLACK);
+  if (m.recordM !== undefined && m.recordM > 0) {
+    drawText(fb, LEFT, y + 9, `MINE ${m.recordM.toFixed(2)}${after ? ` ${diff(m.recordM)}` : ""}`, LOCAL_INK, BLACK);
+  }
+}

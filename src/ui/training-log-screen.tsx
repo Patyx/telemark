@@ -9,6 +9,7 @@ import {
   restError,
   type HillSummary,
 } from "../game/jump-log-summary";
+import { officeRecordM } from "../game/office-records";
 import { JUMP_LOG, type JumpLogEntry } from "../storage/jump-log-store";
 import { TRAINING_TEXT as T } from "../text/training-text";
 import { useEntryFocus } from "./use-entry-focus";
@@ -44,6 +45,17 @@ function download(name: string, text: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** Training mode: the office record of the hill and how the player's best stands against it. */
+function OfficeCells({ hillId, best }: { hillId: string; best: number | null }) {
+  const office = officeRecordM(hillId);
+  return (
+    <>
+      <td>{office === null ? "-" : office.toFixed(2)}</td>
+      <td>{office === null || best === null ? "-" : T.versus(best - office)}</td>
+    </>
+  );
+}
+
 function HillTable({ hills }: { hills: readonly HillSummary[] }) {
   return (
     <div className="log-table-wrap">
@@ -64,6 +76,7 @@ function HillTable({ hills }: { hills: readonly HillSummary[] }) {
               <td>{h.falls}</td>
               <td>{m(h.meanDistanceM)}</td>
               <td>{m(h.bestDistanceM)}</td>
+              <OfficeCells hillId={h.hillId} best={h.bestDistanceM} />
               <td>{m(h.meanCoachM)}</td>
               <td>{h.meanLostM === null ? "-" : T.metres(h.meanLostM)}</td>
               <td>{signedFrames(h.takeoffErrorFrames)}</td>
