@@ -1,6 +1,6 @@
-import { TAKEOFF_BAR_FRAMES, type CoachHud } from "../game/coach-hud";
+import { TAKEOFF_BAR_FRAMES, type CoachBars, type CoachHud } from "../game/coach-hud";
 import { FrameBuffer } from "./frame-buffer";
-import { drawText } from "./pixel-font";
+import { drawText, textWidth } from "./pixel-font";
 
 /**
  * Training mode: the coaching indicator in the upper left, under the hill's name. On the inrun a bar of the last
@@ -74,7 +74,12 @@ function drawLean(fb: FrameBuffer, l: NonNullable<CoachHud["lean"]>, frameNo: nu
   }
 }
 
+/** Where the hill card starts: under the record labels at the gate. */
+const CARD_TOP = TOP + 20;
+const LINE_PX = 9;
+
 export function drawCoach(fb: FrameBuffer, hud: CoachHud, frameNo: number): void {
+  hud.card?.forEach((line, i) => drawText(fb, LEFT, CARD_TOP + i * LINE_PX, line, WHITE, BLACK));
   if (hud.takeoff !== null) drawTakeoff(fb, hud.takeoff);
   if (hud.verdict !== null) {
     const y = hud.takeoff !== null ? BAR.y + BAR.height + 4 : TOP;
@@ -108,5 +113,43 @@ export function drawRecordLabels(
   drawText(fb, LEFT, y, `OFFICE ${m.officeM.toFixed(2)}${after ? ` ${diff(m.officeM)}` : ""}`, OFFICE_INK, BLACK);
   if (m.recordM !== undefined && m.recordM > 0) {
     drawText(fb, LEFT, y + 9, `MINE ${m.recordM.toFixed(2)}${after ? ` ${diff(m.recordM)}` : ""}`, LOCAL_INK, BLACK);
+  }
+}
+
+/** The bottom bars: half their width either side of the centre, which is the plan. */
+const BOTTOM_BAR = { halfWidth: 60, height: 5 } as const;
+/** Frames of takeoff error, and seconds of landing preparation, from the centre to an end of its bar. */
+const TAKEOFF_SPAN_FRAMES = 6;
+const LANDING_SPAN_S = 0.3;
+
+function centredBar(fb: FrameBuffer, top: number, label: string, offset: number, good: boolean): void {
+  const cx = Math.round(fb.width / 2);
+  drawText(fb, cx - Math.round(textWidth(label) / 2), top, label, good ? GOOD : WARN, BLACK);
+  const y = top + 9;
+  frame(fb, cx - BOTTOM_BAR.halfWidth, y, BOTTOM_BAR.halfWidth * 2 + 1, BOTTOM_BAR.height);
+  fb.rect(cx, y - 2, 1, BOTTOM_BAR.height + 4, GOOD);
+  const at = cx + Math.round(Math.max(-1, Math.min(1, offset)) * BOTTOM_BAR.halfWidth);
+  fb.rect(at - 1, y - 1, 3, BOTTOM_BAR.height + 2, good ? GOOD : Math.abs(offset) >= 1 ? BAD : WARN);
+}
+
+/**
+ * Training mode: the bars at the bottom, `top` being where they start. In the flight the takeoff (left: pressed
+ * early, right: late, against the plan's press point), once down the landing preparation (left: pressed early,
+ * a long preparation; right: late), against the 0.4 s the judges like best.
+ */
+export function drawCoachBars(fb: FrameBuffer, bars: CoachBars, top: number): void {
+  if (bars.takeoff !== null) {
+    const error = bars.takeoff.pressedAt - bars.takeoff.aimFrames;
+    const onTime = Math.abs(error) <= 0.5;
+    const label = onTime
+      ? "TAKEOFF ON TIME"
+      : `TAKEOFF ${Math.abs(error).toFixed(1)} FRAMES ${error > 0 ? "EARLY" : "LATE"}`;
+    centredBar(fb, top, label, -error / TAKEOFF_SPAN_FRAMES, onTime);
+  }
+  if (bars.landing !== null) {
+    const error = bars.landing.prepS - bars.landing.idealS;
+    const good = Math.abs(error) <= 0.08;
+    const label = `LANDING PREPARATION ${bars.landing.prepS.toFixed(2)} S${good ? "" : error > 0 ? " (EARLY)" : " (LATE)"}`;
+    centredBar(fb, top, label, -error / LANDING_SPAN_S, good);
   }
 }

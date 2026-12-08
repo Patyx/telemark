@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { CoachHud } from "../game/coach-hud";
-import { coachSettings, setCoachSettings } from "../game/coach-settings";
+import { COACH_KEYS, coachSettings, setCoachSettings } from "../game/coach-settings";
+import { requestSameWind, takeSameWind } from "../game/same-wind";
 import { officeRecordM } from "../game/office-records";
 import { planSteps } from "../game/fixed-step";
 import type { HillChoice } from "../game/hill-choice";
@@ -45,6 +46,7 @@ interface FrameView {
   previousRecordM: number | null;
   ghost: JumpSimState | null;
   coach: CoachHud | null;
+  sameTakeoffGhost: JumpSimState | null;
   over: boolean;
   clock: number;
   title: TitlePlace;
@@ -88,6 +90,7 @@ function drawFrame(picture: JumpPicture, hill: HillChoice, live: LiveProps, v: F
     ...(office === null ? {} : { officeM: office }),
     ...(v.ghost === null ? {} : { ghost: v.ghost }),
     ...(v.coach === null ? {} : { coach: v.coach }),
+    ...(v.sameTakeoffGhost === null ? {} : { sameTakeoffGhost: v.sameTakeoffGhost }),
     // The competition's values belong to the jump being made, not to a replay of it.
     ...(live.contestHud === null || (v.replay !== null && !live.contestCpu) ? {} : { contest: live.contestHud }),
     // A computer jumper's competition jump plays as a replay, but the picture shows it as a jump.
@@ -103,17 +106,27 @@ function drawFrame(picture: JumpPicture, hill: HillChoice, live: LiveProps, v: F
   });
 }
 
-/** Training mode: I switches the coaching indicator, G the coach's ghost. */
-function onCoachKey(e: KeyboardEvent): void {
-  if (e.repeat) return;
-  if (e.code === "KeyI") setCoachSettings({ indicator: !coachSettings().indicator });
-  else if (e.code === "KeyG") setCoachSettings({ ghost: !coachSettings().ghost });
-}
-
-/** Listens for the training keys; returns what stops listening. */
-function listenToCoachKeys(): () => void {
-  globalThis.addEventListener("keydown", onCoachKey);
-  return () => globalThis.removeEventListener("keydown", onCoachKey);
+/**
+ * Training mode: the keys on the hill. I, G, T, B and M switch the indicator, the coach's ghost, the ghost with
+ * the player's takeoff, the timing bars and the takeoff beeps; W starts the jump again in the last jump's wind.
+ */
+function listenToCoachKeys(runs: RunSwitch): () => void {
+  const onKey = (e: KeyboardEvent) => {
+    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    const setting = COACH_KEYS[e.code];
+    if (setting !== undefined) {
+      setCoachSettings({ [setting]: !coachSettings()[setting] });
+      return;
+    }
+    if (e.code === "KeyW") {
+      requestSameWind();
+      if (runs.replaying()) runs.controls.endReplay();
+      else runs.controls.restart();
+      takeSameWind();
+    }
+  };
+  globalThis.addEventListener("keydown", onKey);
+  return () => globalThis.removeEventListener("keydown", onKey);
 }
 
 /** What the mouse and the keys do on the jump screen, acting on the runs and the options of the time. */
@@ -252,7 +265,7 @@ export function useJumpLoop(options: JumpLoopOptions) {
     raf = requestAnimationFrame(frame);
 
     const stopInput = listenToPlayerInput(canvas, input, inputHandlers(o, runs, lock));
-    const stopCoachKeys = listenToCoachKeys();
+    const stopCoachKeys = listenToCoachKeys(runs);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       cancelAnimationFrame(raf);

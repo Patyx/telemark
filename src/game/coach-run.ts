@@ -1,4 +1,4 @@
-import { PHASE } from "../sim/jump-logic";
+import { PHASE, type FrameInput } from "../sim/jump-logic";
 import { jumpRunning, stepFrame, type JumpSetup, type JumpSimState } from "../sim/jump-sim";
 import type { WindState } from "../sim/wind";
 import { coachHands } from "./coach";
@@ -14,8 +14,8 @@ const MAX_COACH_FRAMES = 8000;
  * Once the player's jump has stopped, the coach's carries on in its own wind (it lands later than a short jump).
  */
 export interface CoachRun {
-  /** Sees the player's jump after one of its frames: its wind, and when it left the gate. */
-  observe: (player: JumpSimState) => void;
+  /** Sees the player's jump after one of its frames: its wind, when it left the gate, and the input it took. */
+  observe: (player: JumpSimState, input?: FrameInput) => void;
   /** Moves the coach's jump on to the player's frame. */
   follow: (frame: number) => void;
   /** The coach's jump now. */
@@ -26,9 +26,18 @@ export interface CoachRun {
   finish: () => JumpSimState;
 }
 
-/** The coach's run beside the player's jump that starts as `start` does (a fresh jump, or a replay's start). */
-export function createCoachRun(hill: HillChoice, start: Pick<TrainingJump, "setup" | "state">): CoachRun {
+/**
+ * The coach's run beside the player's jump that starts as `start` does (a fresh jump, or a replay's start).
+ * `copyTakeoff`: until it is in the air the coach takes the player's own input frame by frame (the same gate, inrun
+ * and takeoff to the frame), and flies the plan from there: what the flight alone could have made of that takeoff.
+ */
+export function createCoachRun(
+  hill: HillChoice,
+  start: Pick<TrainingJump, "setup" | "state">,
+  copyTakeoff = false,
+): CoachRun {
   const trace: WindState[] = [];
+  const inputs: FrameInput[] = [];
   let gate: number | null = null;
   const setup: JumpSetup = { ...start.setup, windOf: (frame) => trace[frame] };
   let state = start.state;
@@ -40,11 +49,15 @@ export function createCoachRun(hill: HillChoice, start: Pick<TrainingJump, "setu
     () => state.wind,
   );
   const step = () => {
-    state = stepFrame(state, setup, hands);
+    state = stepFrame(state, setup, (frame, at) => {
+      const players = copyTakeoff && !at.jumper.airborne ? inputs[frame] : undefined;
+      return players ?? hands(frame, at);
+    });
   };
   return {
-    observe(player) {
+    observe(player, input) {
       trace[player.logic.frame] = { ...player.wind };
+      if (input !== undefined) inputs[player.logic.frame] = { ...input };
       if (gate === null && player.logic.phase >= PHASE.inrun) gate = player.logic.frame;
     },
     follow(frame) {

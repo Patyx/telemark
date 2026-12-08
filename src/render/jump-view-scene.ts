@@ -72,6 +72,8 @@ export interface HillSceneModel {
   /** Drawn under the player's jumper, in the jumper's plane. */
   ghost?: JumpSimState;
   drawGhost?: (fb: FrameBuffer, ghost: JumpSimState, anchor: FigureAnchor) => void;
+  /** Training mode: more ghosts, drawn after the first, each with its own way of being drawn. */
+  extraGhosts?: readonly { state: JumpSimState; draw: (fb: FrameBuffer, anchor: FigureAnchor) => void }[];
 }
 
 /** Where the player's jumper stands in a picture `widthPx` columns wide: its foot's column and row. */
@@ -164,6 +166,9 @@ export function drawHillScene(fb: FrameBuffer, m: HillSceneModel, lastRow: numbe
   const anchor = figureAnchor(view, j.xM, j.yM, j.xM, j.yM);
   shadow(c, m, view, anchor, near);
   drawGateFar(c, h, walls, view, near);
+  for (const extra of m.extraGhosts ?? []) {
+    extra.draw(fb, figureAnchor(view, extra.state.jumper.xM, extra.state.jumper.yM, j.xM, j.yM));
+  }
   if (m.ghost !== undefined && m.drawGhost !== undefined) {
     m.drawGhost(fb, m.ghost, figureAnchor(view, m.ghost.jumper.xM, m.ghost.jumper.yM, j.xM, j.yM));
   }

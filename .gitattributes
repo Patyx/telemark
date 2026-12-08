@@ -3,3 +3,7 @@
 
 *.woff2 binary
 *.png binary
+
+# Training mode (fork): Windows scripts keep Windows line endings.
+*.bat text eol=crlf
+*.ps1 text eol=crlf

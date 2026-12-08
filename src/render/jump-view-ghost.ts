@@ -11,6 +11,15 @@ import { BONES, DEPTH_TO_X, DEPTH_TO_Y, type Point3 } from "./jumper-skeleton";
  */
 const GHOST_FAR_RGB: Rgb = [96, 140, 228];
 const GHOST_NEAR_RGB: Rgb = [196, 218, 255];
+/** Training mode: the colours of the other ghosts, far side and near side. */
+export type GhostTint = "record" | "orange";
+const TINTS: Readonly<Record<GhostTint, readonly [Rgb, Rgb]>> = {
+  record: [GHOST_FAR_RGB, GHOST_NEAR_RGB],
+  orange: [
+    [228, 120, 40],
+    [255, 205, 150],
+  ],
+};
 /** How much of the ghost's colour covers the scene under it, from 0 (none) to 1 (all). */
 const GHOST_OPACITY = 0.7;
 /** Shades of the body, from the far side (1) to the near side (`GHOST_SHADES`); 0 marks no ghost. */
@@ -23,16 +32,17 @@ let mask = new Uint8Array(0);
 const mix = (under: number, over: number): number => Math.round(under + (over - under) * GHOST_OPACITY);
 
 /** The packed colour of each shade over a given scene pixel, mixed channel by channel. */
-function mixed(scene: number, shade: number): number {
+function mixed(scene: number, shade: number, tint: GhostTint = "record"): number {
+  const [far, near] = TINTS[tint];
   const t = (shade - 1) / (GHOST_SHADES - 1);
   const r = scene & 0xff;
   const g = (scene >>> 8) & 0xff;
   const b = (scene >>> 16) & 0xff;
-  const ghost = (far: number, near: number) => far + (near - far) * t;
+  const ghost = (from: number, to: number) => from + (to - from) * t;
   return FrameBuffer.pack([
-    mix(r, ghost(GHOST_FAR_RGB[0], GHOST_NEAR_RGB[0])),
-    mix(g, ghost(GHOST_FAR_RGB[1], GHOST_NEAR_RGB[1])),
-    mix(b, ghost(GHOST_FAR_RGB[2], GHOST_NEAR_RGB[2])),
+    mix(r, ghost(far[0], near[0])),
+    mix(g, ghost(far[1], near[1])),
+    mix(b, ghost(far[2], near[2])),
   ]);
 }
 
@@ -41,7 +51,13 @@ function mixed(scene: number, shade: number): number {
  * standing at `a`, where the ghost's position falls in the player's view. Each pixel is blended once, however many bones
  * cover it.
  */
-export function drawGhost(fb: FrameBuffer, h: HillProfile, ghost: JumpSimState, a: FigureAnchor): void {
+export function drawGhost(
+  fb: FrameBuffer,
+  h: HillProfile,
+  ghost: JumpSimState,
+  a: FigureAnchor,
+  tint: GhostTint = "record",
+): void {
   const size = fb.width * fb.height;
   if (mask.length !== size) mask = new Uint8Array(size);
   const pts = figurePoints(h, ghost);
@@ -78,7 +94,7 @@ export function drawGhost(fb: FrameBuffer, h: HillProfile, ghost: JumpSimState, 
       const i = y * fb.width + x;
       const shade = mask[i] ?? 0;
       if (shade === 0) continue;
-      fb.put(x, y, mixed(fb.pixels[i] ?? 0, shade));
+      fb.put(x, y, mixed(fb.pixels[i] ?? 0, shade, tint));
       mask[i] = 0;
     }
   }

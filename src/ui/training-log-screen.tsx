@@ -45,6 +45,16 @@ function download(name: string, text: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** A switch of the coaching overlay. */
+function SwitchBox({ on, label, set }: { on: boolean; label: string; set: (on: boolean) => void }) {
+  return (
+    <label className="settings-check">
+      <input type="checkbox" checked={on} onChange={(e) => set(e.currentTarget.checked)} />
+      <span>{label}</span>
+    </label>
+  );
+}
+
 /** Training mode: the office record of the hill and how the player's best stands against it. */
 function OfficeCells({ hillId, best }: { hillId: string; best: number | null }) {
   const office = officeRecordM(hillId);
@@ -174,7 +184,20 @@ export function TrainingLogScreen({ onBack, focusOnEntry }: Props) {
           />
           <span>{T.ghostSwitch}</span>
         </label>
+        <SwitchBox
+          on={settings.sameTakeoffGhost}
+          label={T.sameTakeoffSwitch}
+          set={(v) => setCoachSettings({ sameTakeoffGhost: v })}
+        />
+        <SwitchBox on={settings.bars} label={T.barsSwitch} set={(v) => setCoachSettings({ bars: v })} />
+        <SwitchBox on={settings.beep} label={T.beepSwitch} set={(v) => setCoachSettings({ beep: v })} />
       </div>
+      <h2 className="hill-section-title">{T.keysTitle}</h2>
+      <ul className="log-findings">
+        {T.keys.map((k) => (
+          <li key={k}>{k}</li>
+        ))}
+      </ul>
       {entries === null ? (
         <p>{T.loading}</p>
       ) : entries.length === 0 ? (

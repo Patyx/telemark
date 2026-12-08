@@ -52,6 +52,8 @@ export interface JumpViewModel {
   officeM?: number;
   /** The jump of the hill's record at the same moment, drawn as a ghost beside the jumper. */
   ghost?: JumpSimState;
+  /** Training mode: the coach that copied the player's takeoff, drawn as an orange ghost. */
+  sameTakeoffGhost?: JumpSimState;
   /** This jump set a new hill record. */
   newRecord?: boolean;
   /** The record this jump beat, in metres; absent when the hill had none or a replay does not know it. */

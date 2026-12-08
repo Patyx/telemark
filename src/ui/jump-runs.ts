@@ -28,6 +28,7 @@ import { jumpResult, stepJump, type JumpCue, type JumpResult } from "./jump-roun
 import type { JumpSounds } from "./jump-sounds";
 import { ghostAlong, ghostAtGate, type RecordGhost } from "./record-ghost";
 import type { CoachHud } from "../game/coach-hud";
+import { takeSameWind } from "../game/same-wind";
 import { createCoachTrack } from "./coach-track";
 
 /** What the loop reads anew in every frame: it outlives a render. */
@@ -102,6 +103,8 @@ interface JumpRun {
     ghost: JumpSimState | null;
     /** Training mode: the coaching indicator of this frame; null when off or in a replay. */
     coach: CoachHud | null;
+    /** Training mode: the coach that copied the player's takeoff, as an orange ghost; null when off. */
+    sameTakeoffGhost: JumpSimState | null;
   };
 }
 
@@ -190,7 +193,9 @@ function createTrainingRun(
   const coach = createCoachTrack(hill, jump);
 
   const restart = () => {
-    jump = startTrainingJump(hill, newSeed());
+    // Training mode: W starts the jump again in the same wind as the last one (never in a competition).
+    const same = takeSameWind() && c().live.contestNext === null;
+    jump = startTrainingJump(hill, same ? jump.seed : newSeed());
     coach.restart(jump);
     ghosts.restart();
     inputs = [];
@@ -271,6 +276,7 @@ function createTrainingRun(
       previousRecordM,
       ghost: coach.ghost(jump, ghosts.shown(jump)),
       coach: coach.hud(jump),
+      sameTakeoffGhost: coach.sameTakeoffGhost(jump),
     }),
     lastRecording: () => recording,
     lastJump: () => last,
@@ -359,6 +365,7 @@ function createReplayRun(hill: HillChoice, source: ReplaySource, c: () => RunCon
       previousRecordM: null,
       ghost: coached() ? coach.ghost(jump, null) : null,
       coach: coached() ? coach.hud(jump) : null,
+      sameTakeoffGhost: coached() ? coach.sameTakeoffGhost(jump) : null,
     }),
     ended,
     position: () => ({ frame: Math.min(presentationFrame(jump), lengthOf()), length: lengthOf() }),

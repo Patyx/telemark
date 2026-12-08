@@ -156,6 +156,48 @@ function useContestJump(props: Props) {
 }
 
 /** Enter skips a watched computer jump, unless it is meant for a button or a field that has the focus. */
+/**
+ * Training mode: [ and ] go to the previous and next hill by K point (among the hills of the same kind: this
+ * project's or the original's), H opens the list of hills. Not in a competition.
+ */
+function useHillKeys(
+  { contest, hill, hills, onPickHill: pick }: Pick<Props, "contest" | "hill" | "hills" | "onPickHill">,
+  menu: { openMenu: () => void; setPanel: (panel: "hills") => void },
+): void {
+  const on = contest === undefined;
+  const { openMenu, setPanel } = menu;
+  useEffect(() => {
+    const openHills = () => {
+      openMenu();
+      setPanel("hills");
+    };
+    if (!on) return undefined;
+    const kin = hills
+      .filter((h) => h.source === hill.source)
+      .toSorted((a, b) => a.kPointM - b.kPointM || a.name.localeCompare(b.name));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.code === "KeyH") {
+        openHills();
+        return;
+      }
+      if (e.code !== "BracketLeft" && e.code !== "BracketRight") return;
+      const at = kin.findIndex((h) => h.id === hill.id);
+      const next = kin[(at + (e.code === "BracketRight" ? 1 : kin.length - 1)) % kin.length];
+      if (next !== undefined && next.id !== hill.id) pick(next);
+    };
+    globalThis.addEventListener("keydown", onKey);
+    return () => globalThis.removeEventListener("keydown", onKey);
+  }, [on, hill, hills, pick, openMenu, setPanel]);
+}
+
+/** The pause menu of the jump screen, with the training keys that change hills. */
+function usePauseMenuWithHillKeys(props: Pick<Props, "contest" | "hill" | "hills" | "onPickHill">) {
+  const pause = usePauseMenu();
+  useHillKeys(props, pause);
+  return pause;
+}
+
 function useSkipKey(skip: (() => void) | null): void {
   useEffect(() => {
     if (!skip) return undefined;
@@ -303,7 +345,7 @@ export function JumpScreen(props: Props) {
   const touch = useMediaQuery(TOUCH_QUERY);
   const steering = useSteering(touch, settings, onSettings);
   const { controls, tiltOn } = steering;
-  const { pausedRef, panelHeadingRef, pauseButtonRef, resumeButtonRef, ...menu } = usePauseMenu();
+  const { pausedRef, panelHeadingRef, pauseButtonRef, resumeButtonRef, ...menu } = usePauseMenuWithHillKeys(props);
   const soundRef = useSoundEngine(settings.sound);
   const look = useVisitScenery(settings.scenery, settings.weather);
   const ghost = props.recordGhost;

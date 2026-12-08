@@ -7,10 +7,16 @@ export interface CoachSettings {
   indicator: boolean;
   /** The coach's jump, in the player's wind, drawn as a ghost (instead of the record's). */
   ghost: boolean;
+  /** A second coach that copies the player's takeoff to the frame and then flies the plan (an orange ghost). */
+  sameTakeoffGhost: boolean;
+  /** The bars at the bottom: the takeoff press in the flight, the landing preparation after touchdown. */
+  bars: boolean;
+  /** Beeps on the inrun in a rhythm that ends on the planned press point. */
+  beep: boolean;
 }
 
 const KEY = "telemark-coach";
-const DEFAULTS: CoachSettings = { indicator: true, ghost: true };
+const DEFAULTS: CoachSettings = { indicator: true, ghost: true, sameTakeoffGhost: false, bars: true, beep: false };
 
 /** The browser's local storage, where the page may use it. */
 const storage = (): Storage | null => ("localStorage" in globalThis ? globalThis.localStorage : null);
@@ -25,7 +31,13 @@ function read(): CoachSettings {
     const raw = storage()?.getItem(KEY) ?? null;
     if (raw !== null) {
       const parsed: unknown = JSON.parse(raw);
-      return { indicator: flag(parsed, "indicator"), ghost: flag(parsed, "ghost") };
+      return {
+        indicator: flag(parsed, "indicator"),
+        ghost: flag(parsed, "ghost"),
+        sameTakeoffGhost: flag(parsed, "sameTakeoffGhost"),
+        bars: flag(parsed, "bars"),
+        beep: flag(parsed, "beep"),
+      };
     }
   } catch {
     // No storage, or something unreadable under the key: the defaults.
@@ -52,3 +64,12 @@ export function onCoachSettings(listener: (s: CoachSettings) => void): () => voi
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+/** The training keys on the hill and the switch each turns over. */
+export const COACH_KEYS: Readonly<Record<string, keyof CoachSettings>> = {
+  KeyI: "indicator",
+  KeyG: "ghost",
+  KeyT: "sameTakeoffGhost",
+  KeyB: "bars",
+  KeyM: "beep",
+};

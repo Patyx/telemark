@@ -4,6 +4,16 @@ export const TRAINING_TEXT = {
   title: "Training log",
   indicatorSwitch: "Coaching indicator (key I on the hill)",
   ghostSwitch: "Coach ghost in your wind (key G on the hill)",
+  sameTakeoffSwitch: "Orange ghost: your own takeoff, then a perfect flight (key T)",
+  barsSwitch: "Timing bars at the bottom: takeoff in the flight, landing after it (key B)",
+  beepSwitch: "Takeoff beeps: three beeps, press on the high one (key M)",
+  keysTitle: "Keys on the hill",
+  keys: [
+    "I indicator, G coach ghost, T your-takeoff ghost, B timing bars, M takeoff beeps",
+    "W: jump again in the same wind as the last jump",
+    "[ and ]: previous and next hill by K point, H: list of hills",
+    "P: watch the last jump with the full overlay, S: keep it",
+  ],
   loading: "Loading...",
   empty: "No jumps yet. Every jump you make from now on is logged here.",
   intro: (jumps: number, hills: number) =>
