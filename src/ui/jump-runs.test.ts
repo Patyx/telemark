@@ -279,8 +279,8 @@ describe("training and its replay", () => {
 
   it("runs the record beside the next jump as a ghost, level with the player from the gate", () => {
     // Training mode: the coach's ghost takes the record's place when it is on.
-    setCoachSettings({ ghost: false });
-    onTestFinished(() => setCoachSettings({ ghost: true }));
+    setCoachSettings({ ghost: false, recordGhost: true });
+    onTestFinished(() => setCoachSettings({ ghost: true, recordGhost: false }));
     const t = setUp();
     const record = t.playOut();
     const recording = t.runs.controls.lastJump()?.recording;

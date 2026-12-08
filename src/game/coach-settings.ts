@@ -9,6 +9,8 @@ export interface CoachSettings {
   leanBar: boolean;
   /** The coach's jump, in the player's wind, drawn as a ghost (instead of the record's). */
   ghost: boolean;
+  /** With the coach's ghost off: the record's ghost instead (G goes coach, off, record). */
+  recordGhost: boolean;
   /** A second coach that copies the player's takeoff to the frame and then flies the plan (an orange ghost). */
   sameTakeoffGhost: boolean;
   /** The landing bar under the takeoff bar: the landing preparation after touchdown (off unless asked for). */
@@ -24,6 +26,7 @@ const DEFAULTS: CoachSettings = {
   indicator: true,
   leanBar: true,
   ghost: true,
+  recordGhost: false,
   sameTakeoffGhost: false,
   landingBar: false,
   beep: false,
@@ -60,6 +63,7 @@ function read(): CoachSettings {
         indicator: flag(parsed, "indicator"),
         leanBar: flag(parsed, "leanBar"),
         ghost: flag(parsed, "ghost"),
+        recordGhost: flag(parsed, "recordGhost"),
         sameTakeoffGhost: flag(parsed, "sameTakeoffGhost"),
         landingBar: flag(parsed, "landingBar"),
         beep: flag(parsed, "beep"),
@@ -96,8 +100,19 @@ export function onCoachSettings(listener: (s: CoachSettings) => void): () => voi
 export const COACH_KEYS: Readonly<Record<string, Flag>> = {
   KeyI: "indicator",
   KeyL: "leanBar",
-  KeyG: "ghost",
   KeyT: "sameTakeoffGhost",
   KeyB: "landingBar",
   KeyM: "beep",
 };
+
+/** G: the coach's ghost, then no ghost, then the record's ghost, then the coach's again. */
+export function nextGhost(): void {
+  const { ghost, recordGhost } = current;
+  if (ghost) setCoachSettings({ ghost: false, recordGhost: false });
+  else if (!recordGhost) setCoachSettings({ recordGhost: true });
+  else setCoachSettings({ ghost: true, recordGhost: false });
+}
+
+/** Which ghost G has chosen. */
+export const ghostMode = (s: CoachSettings): "coach" | "record" | "off" =>
+  s.ghost ? "coach" : s.recordGhost ? "record" : "off";

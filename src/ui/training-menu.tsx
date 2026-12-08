@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   coachSettings,
+  ghostMode,
   onCoachSettings,
   setCoachSettings,
   TRAINING_WINDS,
@@ -62,6 +63,10 @@ export function TrainingMenu() {
       </label>
       <p className="note">{T.windNote}</p>
       <dl className="training-keys">
+        <div>
+          <dt>{T.ghostKey}</dt>
+          <dd>{T.ghostRow(ghostMode(settings))}</dd>
+        </div>
         {T.keyRows.map(([key, what, setting]) => (
           <div key={key}>
             <dt>{key}</dt>

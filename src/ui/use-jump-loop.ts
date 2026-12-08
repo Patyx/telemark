@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { CoachHud } from "../game/coach-hud";
-import { COACH_KEYS, coachSettings, setCoachSettings } from "../game/coach-settings";
+import { COACH_KEYS, coachSettings, nextGhost, setCoachSettings } from "../game/coach-settings";
 import { requestSameWind, takeSameWind } from "../game/same-wind";
 import { officeRecordM } from "../game/office-records";
 import { planSteps } from "../game/fixed-step";
@@ -116,6 +116,10 @@ function listenToCoachKeys(runs: RunSwitch): () => void {
     const setting = COACH_KEYS[e.code];
     if (setting !== undefined) {
       setCoachSettings({ [setting]: !coachSettings()[setting] });
+      return;
+    }
+    if (e.code === "KeyG") {
+      nextGhost();
       return;
     }
     if (e.code === "KeyW") {
