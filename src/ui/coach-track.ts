@@ -174,8 +174,10 @@ export function createCoachTrack(hill: HillChoice, first: TrainingJump, replay =
       return { ...hud, card: gateCard };
     },
     ghost(jump, fallback) {
-      if ((replay || coachSettings().ghost) && coach.started() && !isJumpOver(jump)) return coach.state();
-      return fallback;
+      const settings = coachSettings();
+      if ((replay || settings.ghost) && coach.started() && !isJumpOver(jump)) return coach.state();
+      // With the orange ghost on and the coach's off, the orange one flies alone (no record ghost beside it).
+      return settings.sameTakeoffGhost && !settings.ghost ? null : fallback;
     },
     sameTakeoffGhost(jump) {
       if ((replay || coachSettings().sameTakeoffGhost) && sameTakeoff.started() && !isJumpOver(jump)) {

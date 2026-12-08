@@ -1,7 +1,7 @@
 import type { HillProfile } from "../sim/hill-profile";
 import { PHASE } from "../sim/jump-logic";
 import type { JumpSimState } from "../sim/jump-sim";
-import { framesToLip, LEAN_TOLERANCE_RAD, LEAN_TOO_MUCH_RAD, leanOf, type CoachPlan } from "./coach";
+import { LEAN_TOLERANCE_RAD, LEAN_TOO_MUCH_RAD, leanOf, type CoachPlan } from "./coach";
 import { takeoffLossM } from "./lean-cost";
 
 /**
@@ -50,19 +50,22 @@ export function coachHudOf(
   const { plan, pressFramesBeforeLip: pressedAt } = progress;
   const L = s.logic;
   if (plan === null || L.phase < PHASE.crouch) return null;
-  const onInrun = !s.jumper.airborne && L.flightTimeS === 0;
+  // The takeoff bar shows the press once it has come, never a marker running towards it.
   const inFlight = s.jumper.airborne && (L.phase === PHASE.flightHold || L.phase === PHASE.flight);
   const down = !s.jumper.airborne && L.flightTimeS > 0;
   const target = progress.targetLeanRad;
   const rest = progress.restErrorRad;
   const lost = progress.restLossM;
   return {
-    takeoff: {
-      framesToLip: onInrun && pressedAt === null ? framesToLip(s.jumper, hill.profile) : null,
-      aimFrames: plan.aimFrames,
-      pressedAt,
-      lossM: pressedAt === null ? null : takeoffLossM(hill.id, pressedAt - plan.aimFrames),
-    },
+    takeoff:
+      pressedAt === null
+        ? null
+        : {
+            framesToLip: null,
+            aimFrames: plan.aimFrames,
+            pressedAt,
+            lossM: takeoffLossM(hill.id, pressedAt - plan.aimFrames),
+          },
     verdict: null,
     lean:
       inFlight && target !== null

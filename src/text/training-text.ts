@@ -21,7 +21,7 @@ export const TRAINING_TEXT = {
     ["I", "Takeoff bar", "indicator"],
     ["L", "Lean bar", "leanBar"],
     ["G", "Coach ghost in your wind", "ghost"],
-    ["T", "Orange ghost: your takeoff, perfect flight", "sameTakeoffGhost"],
+    ["T", "Orange ghost: your takeoff, perfect flight (alone when G is off)", "sameTakeoffGhost"],
     ["B", "Landing bar", "landingBar"],
     ["M", "Takeoff beeps", "beep"],
   ],
