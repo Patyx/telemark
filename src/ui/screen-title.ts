@@ -1,3 +1,4 @@
+import { TRAINING_TEXT } from "../text/training-text";
 import { UI_TEXT } from "../text/ui-text";
 
 const T = UI_TEXT.pageTitle;
@@ -11,6 +12,7 @@ export type TitledScreen =
   | { kind: "howto" }
   | { kind: "install" }
   | { kind: "about" }
+  | { kind: "training-log" }
   | { kind: "settings" }
   | { kind: "replays" }
   | { kind: "contest-setup" }
@@ -30,6 +32,7 @@ export function screenTitle(screen: TitledScreen): string {
   if (screen.kind === "howto") return withApp(T.howTo);
   if (screen.kind === "install") return withApp(T.install);
   if (screen.kind === "about") return withApp(T.about);
+  if (screen.kind === "training-log") return withApp(TRAINING_TEXT.title);
   if (screen.kind === "settings") return withApp(T.settings);
   if (screen.kind === "replays") return withApp(T.replays);
   if (screen.kind === "contest-setup") return withApp(T.competitionSetup);

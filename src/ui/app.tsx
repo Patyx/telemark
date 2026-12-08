@@ -20,6 +20,7 @@ import { typeset } from "./typeset";
 import { HillScreen } from "./hill-screen";
 import { HowToScreen } from "./how-to-jump";
 import { AboutScreen } from "./about-screen";
+import { TrainingLogScreen } from "./training-log-screen";
 import { InstallScreen } from "./install-screen";
 import type { JumpResult } from "./jump-round";
 import { JumpScreen } from "./jump-screen";
@@ -52,6 +53,7 @@ type Screen =
   | { kind: "howto" }
   | { kind: "install" }
   | { kind: "about" }
+  | { kind: "training-log" }
   | { kind: "settings" }
   | { kind: "replays" }
   /** A jump screen; with a replay of the original, it plays that first. */
@@ -66,8 +68,12 @@ type Screen =
   /** The end of a world cup: the podium and the final standings. */
   | { kind: "cup-end" };
 
+const SIDE_KINDS = new Set<Screen["kind"]>(["howto", "install", "about", "settings", "training-log"]);
+const isSideScreen = (screen: Screen): screen is Extract<Screen, { kind: SideProps["kind"] }> =>
+  SIDE_KINDS.has(screen.kind);
+
 interface SideProps {
-  kind: "howto" | "install" | "about" | "settings";
+  kind: "howto" | "install" | "about" | "settings" | "training-log";
   settings: Settings;
   onSettings: (change: Partial<Settings>) => void;
   onBack: () => void;
@@ -84,6 +90,7 @@ function SideScreen({ kind, settings, onSettings, onBack, focusOnEntry }: SidePr
   }
   if (kind === "install") return <InstallScreen onBack={onBack} focusOnEntry={focusOnEntry} />;
   if (kind === "about") return <AboutScreen onBack={onBack} focusOnEntry={focusOnEntry} />;
+  if (kind === "training-log") return <TrainingLogScreen onBack={onBack} focusOnEntry={focusOnEntry} />;
   // The instructions speak of the steering in use: on a touch screen, a finger or the tilt of the phone.
   return (
     <HowToScreen
@@ -437,7 +444,7 @@ export function App({ diagnostics }: AppProps) {
       />
     );
   }
-  if (screen.kind === "howto" || screen.kind === "install" || screen.kind === "about" || screen.kind === "settings") {
+  if (isSideScreen(screen)) {
     return <SideScreen kind={screen.kind} {...side} />;
   }
   if (screen.kind === "outfit") {

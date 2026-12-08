@@ -43,6 +43,8 @@ export function stepJump(
   start: TrainingJump,
   { steps, leftHeld, record }: StepRequest,
   takeFrame: (logic: JumpLogicState) => FrameInput,
+  /** Training mode: sees the jump after each frame, with the input that frame took. */
+  seeFrame?: (jump: TrainingJump, input: FrameInput) => void,
 ): JumpSteps {
   let jump = start;
   let leftDown = leftHeld;
@@ -56,6 +58,7 @@ export function stepJump(
     // Once the jumper stands still the simulation takes no more input.
     if (!isJumpOver(jump)) taken.push(input);
     jump = stepTrainingJump(jump, input);
+    seeFrame?.(jump, input);
     for (const event of feedbackEvents(prev, jump.state)) cues.push({ kind: "feedback", event });
     if (!prev.logic.finished && jump.state.logic.finished) {
       const L = jump.state.logic;

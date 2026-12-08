@@ -1,3 +1,4 @@
+import type { CoachHud } from "../game/coach-hud";
 import type { ContestJumpHud } from "../game/competition-board";
 import type { Outfit } from "../game/outfit";
 import type { HillProfile } from "../sim/hill-profile";
@@ -73,4 +74,6 @@ export interface JumpViewModel {
    * line, and what the bar needs for the total and the place after the jump.
    */
   contest?: ContestJumpHud;
+  /** Training mode: the coaching indicator; absent when it is off. */
+  coach?: CoachHud;
 }

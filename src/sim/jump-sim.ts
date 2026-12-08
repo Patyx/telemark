@@ -41,6 +41,12 @@ export interface JumpSetup {
   points: number;
   /** Mirrors the original's normal display mode; see LogicContext.presentation. */
   presentation: boolean;
+  /**
+   * Training mode only (not in the original): the wind of a given frame taken from another jump, so a coach
+   * jump flies in the player's air. Returns undefined for frames it does not know; the jump's own wind is kept
+   * then. Absent in every jump the original would play, which therefore stays as it was.
+   */
+  windOf?: (frame: number) => WindState | undefined;
 }
 
 /**
@@ -203,6 +209,8 @@ export function stepFrame(prev: JumpSimState, setup: JumpSetup, input: InputSour
   const rng = new BorlandRandom(s.randomSeed);
   s.logic.frame++;
   s.wind = updateWind(s.wind, s.logic.frame, FRAME_DT_S, rng);
+  const forced = setup.windOf?.(s.logic.frame);
+  if (forced !== undefined) s.wind = { ...forced };
   const step = stepJumperDetailed(
     s.jumper,
     {

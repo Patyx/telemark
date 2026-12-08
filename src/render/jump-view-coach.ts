@@ -1,0 +1,84 @@
+import { TAKEOFF_BAR_FRAMES, type CoachHud } from "../game/coach-hud";
+import { FrameBuffer } from "./frame-buffer";
+import { drawText } from "./pixel-font";
+
+/**
+ * Training mode: the coaching indicator in the upper left, under the hill's name. On the inrun a bar of the last
+ * frames before the lip, with the press point marked; after the press the verdict; in the flight a gauge of the
+ * lean with an arrow telling which way to move the mouse (down leans more).
+ */
+const LEFT = 5;
+const TOP = 16;
+const BAR = { y: TOP + 8, width: TAKEOFF_BAR_FRAMES * 2, height: 5 } as const;
+const GAUGE = { x: LEFT, y: TOP + 26, width: 7, height: 60, rangeRad: 0.15 } as const;
+
+const rgb = (r: number, g: number, b: number) => FrameBuffer.pack([r, g, b]);
+const WHITE = rgb(255, 255, 255);
+const BLACK = rgb(0, 0, 0);
+const SHADE = rgb(24, 28, 40);
+const GOOD = rgb(80, 220, 100);
+const WARN = rgb(255, 170, 40);
+const BAD = rgb(255, 60, 60);
+
+function frame(fb: FrameBuffer, x: number, y: number, w: number, h: number): void {
+  fb.rect(x - 1, y - 1, w + 2, h + 2, BLACK);
+  fb.rect(x, y, w, h, SHADE);
+}
+
+function drawTakeoff(fb: FrameBuffer, t: NonNullable<CoachHud["takeoff"]>): void {
+  drawText(fb, LEFT, TOP, "TAKEOFF", WHITE, BLACK);
+  frame(fb, LEFT, BAR.y, BAR.width, BAR.height);
+  // The lip is at the right end; a frame is two pixels.
+  const at = (frames: number) => LEFT + BAR.width - Math.round(Math.max(0, Math.min(TAKEOFF_BAR_FRAMES, frames)) * 2);
+  const aim = at(t.aimFrames);
+  fb.rect(aim - 1, BAR.y - 2, 2, BAR.height + 4, GOOD);
+  if (t.pressedAt === null) {
+    fb.rect(at(t.framesToLip) - 1, BAR.y, 2, BAR.height, WHITE);
+  } else {
+    const onTime = Math.abs(t.pressedAt - t.aimFrames) <= 0.5;
+    fb.rect(at(t.pressedAt) - 1, BAR.y - 1, 2, BAR.height + 2, onTime ? GOOD : WARN);
+  }
+}
+
+/** A filled triangle pointing up or down, `size` pixels high. */
+function arrow(fb: FrameBuffer, x: number, y: number, size: number, down: boolean, c: number): void {
+  for (let row = 0; row < size; row++) {
+    const half = down ? size - 1 - row : row;
+    fb.rect(x - half, y + row, half * 2 + 1, 1, c);
+  }
+}
+
+function drawLean(fb: FrameBuffer, l: NonNullable<CoachHud["lean"]>, frameNo: number): void {
+  const { x, y, width, height, rangeRad } = GAUGE;
+  frame(fb, x, y, width, height);
+  const pxPerRad = height / (2 * rangeRad);
+  const mid = y + height / 2;
+  // More lean is drawn lower, the way the mouse moves for it.
+  const rowOf = (lean: number) => Math.round(Math.max(y, Math.min(y + height - 1, mid + (lean - l.target) * pxPerRad)));
+  const band = Math.max(1, Math.round(l.tolerance * pxPerRad));
+  fb.rect(x, Math.round(mid) - band, width, band * 2 + 1, rgb(30, 90, 40));
+  fb.rect(x - 2, Math.round(mid), 2, 1, GOOD);
+  const error = l.lean - l.target;
+  const on = Math.abs(error) <= l.tolerance;
+  fb.rect(x, rowOf(l.lean), width, 2, on ? GOOD : l.tooMuch ? BAD : WARN);
+  const textX = x + width + 6;
+  drawText(fb, textX, y, `LEAN ${l.lean.toFixed(2).replace(/^0/, "")}`, WHITE, BLACK);
+  drawText(fb, textX, y + 9, `AIM ${l.target.toFixed(2).replace(/^0/, "")}`, GOOD, BLACK);
+  if (on) {
+    drawText(fb, textX, y + 24, "OK", GOOD, BLACK);
+  } else {
+    // Under the target: pull the mouse down (towards you); over it: push it up.
+    const blink = !l.tooMuch || frameNo % 20 < 12;
+    if (blink) arrow(fb, textX + 6, y + 22, 9, error < 0, l.tooMuch ? BAD : WARN);
+    if (l.tooMuch && blink) drawText(fb, textX, y + 35, "4 PX!", BAD, BLACK);
+  }
+}
+
+export function drawCoach(fb: FrameBuffer, hud: CoachHud, frameNo: number): void {
+  if (hud.takeoff !== null) drawTakeoff(fb, hud.takeoff);
+  if (hud.verdict !== null) {
+    const y = hud.takeoff !== null ? BAR.y + BAR.height + 4 : TOP;
+    drawText(fb, LEFT, y, hud.verdict.text, hud.verdict.good ? GOOD : WARN, BLACK);
+  }
+  if (hud.lean !== null) drawLean(fb, hud.lean, frameNo);
+}

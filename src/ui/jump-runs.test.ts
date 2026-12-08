@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { SoundEngine } from "../audio/sound-engine";
+import { setCoachSettings } from "../game/coach-settings";
 import { OWN_HILLS } from "../game/hill-choice";
 import type { PlayerInput } from "../game/player-input";
 import type { Scenery } from "../render/jump-view";
@@ -277,6 +278,9 @@ describe("training and its replay", () => {
   });
 
   it("runs the record beside the next jump as a ghost, level with the player from the gate", () => {
+    // Training mode: the coach's ghost takes the record's place when it is on.
+    setCoachSettings({ ghost: false });
+    onTestFinished(() => setCoachSettings({ ghost: true }));
     const t = setUp();
     const record = t.playOut();
     const recording = t.runs.controls.lastJump()?.recording;

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import type { CoachHud } from "../game/coach-hud";
+import { coachSettings, setCoachSettings } from "../game/coach-settings";
 import { planSteps } from "../game/fixed-step";
 import type { HillChoice } from "../game/hill-choice";
 import { MARK_FIRST_JUMP_FRAME, markOnce } from "../game/performance-marks";
@@ -41,6 +43,7 @@ interface FrameView {
   newRecord: boolean;
   previousRecordM: number | null;
   ghost: JumpSimState | null;
+  coach: CoachHud | null;
   over: boolean;
   clock: number;
   title: TitlePlace;
@@ -81,6 +84,7 @@ function drawFrame(picture: JumpPicture, hill: HillChoice, live: LiveProps, v: F
     windDriftM: v.jump.windDriftM,
     ...(best === undefined ? {} : { recordM: best.distanceM }),
     ...(v.ghost === null ? {} : { ghost: v.ghost }),
+    ...(v.coach === null ? {} : { coach: v.coach }),
     // The competition's values belong to the jump being made, not to a replay of it.
     ...(live.contestHud === null || (v.replay !== null && !live.contestCpu) ? {} : { contest: live.contestHud }),
     // A computer jumper's competition jump plays as a replay, but the picture shows it as a jump.
@@ -94,6 +98,19 @@ function drawFrame(picture: JumpPicture, hill: HillChoice, live: LiveProps, v: F
           },
         }),
   });
+}
+
+/** Training mode: I switches the coaching indicator, G the coach's ghost. */
+function onCoachKey(e: KeyboardEvent): void {
+  if (e.repeat) return;
+  if (e.code === "KeyI") setCoachSettings({ indicator: !coachSettings().indicator });
+  else if (e.code === "KeyG") setCoachSettings({ ghost: !coachSettings().ghost });
+}
+
+/** Listens for the training keys; returns what stops listening. */
+function listenToCoachKeys(): () => void {
+  globalThis.addEventListener("keydown", onCoachKey);
+  return () => globalThis.removeEventListener("keydown", onCoachKey);
 }
 
 /** What the mouse and the keys do on the jump screen, acting on the runs and the options of the time. */
@@ -214,11 +231,12 @@ export function useJumpLoop(options: JumpLoopOptions) {
       current.step(plan.steps);
       meter?.stepsEnd();
       const { over, clock } = current.settle();
-      const { jump, newRecord, previousRecordM, ghost } = current.now();
+      const shown = current.now();
+      const { jump, newRecord } = shown;
       publishProbe?.(jump.state);
       sounds.play(jump.state, clock, newRecord, paused || document.hidden);
       meter?.drawBegin();
-      const v = { jump, newRecord, previousRecordM, ghost, over, clock, title, replay: view, ...lookOf(runs, live) };
+      const v = { ...shown, over, clock, title, replay: view, ...lookOf(runs, live) };
       drawFrame(picture, hill, live, v);
       ctx.putImageData(picture.image, 0, 0);
       meter?.frameEnd(now, plan, paused);
@@ -231,12 +249,14 @@ export function useJumpLoop(options: JumpLoopOptions) {
     raf = requestAnimationFrame(frame);
 
     const stopInput = listenToPlayerInput(canvas, input, inputHandlers(o, runs, lock));
+    const stopCoachKeys = listenToCoachKeys();
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       cancelAnimationFrame(raf);
       resize.disconnect();
       controlsRef.current = NO_CONTROLS;
       stopInput();
+      stopCoachKeys();
       lock.dispose();
     };
   }, [hill]);

@@ -1,0 +1,212 @@
+import { useEffect, useRef, useState } from "react";
+import { coachSettings, onCoachSettings, setCoachSettings, type CoachSettings } from "../game/coach-settings";
+import { findings, hillSummaries, logCsv, RAD_PER_GAP_PX, type HillSummary } from "../game/jump-log-summary";
+import { JUMP_LOG, type JumpLogEntry } from "../storage/jump-log-store";
+import { TRAINING_TEXT as T } from "../text/training-text";
+import { useEntryFocus } from "./use-entry-focus";
+
+interface Props {
+  onBack: () => void;
+  /** Whether the heading takes the keyboard focus when the screen appears. */
+  focusOnEntry: boolean;
+}
+
+const RECENT = 25;
+
+const m = (x: number | null, d = 1) => (x === null ? "-" : x.toFixed(d));
+const signedFrames = (x: number | null) => {
+  if (x === null) return "-";
+  if (Math.abs(x) < 0.5) return `on time (${x >= 0 ? "+" : ""}${x.toFixed(1)})`;
+  return `${Math.abs(x).toFixed(1)} ${x > 0 ? "early" : "late"}`;
+};
+const signedPx = (rad: number | null) => {
+  if (rad === null) return "-";
+  const px = rad / RAD_PER_GAP_PX;
+  if (Math.abs(px) < 0.25) return "on target";
+  return `${px > 0 ? "+" : "-"}${Math.abs(px).toFixed(1)} px`;
+};
+const pct = (x: number | null) => (x === null ? "-" : `${Math.round(x * 100)}%`);
+
+function download(name: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function HillTable({ hills }: { hills: readonly HillSummary[] }) {
+  return (
+    <div className="log-table-wrap">
+      <table className="log-table">
+        <caption>{T.perHill}</caption>
+        <thead>
+          <tr>
+            {T.hillColumns.map((c) => (
+              <th key={c}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {hills.map((h) => (
+            <tr key={h.hillId}>
+              <td>{T.hill(h.hillName, h.kPointM)}</td>
+              <td>{h.jumps}</td>
+              <td>{h.falls}</td>
+              <td>{m(h.meanDistanceM)}</td>
+              <td>{m(h.bestDistanceM)}</td>
+              <td>{m(h.meanCoachM)}</td>
+              <td>{h.meanLostM === null ? "-" : T.metres(h.meanLostM)}</td>
+              <td>{signedFrames(h.takeoffErrorFrames)}</td>
+              <td>{h.takeoffSpreadFrames === null ? "-" : T.spread(h.takeoffSpreadFrames)}</td>
+              <td>{signedPx(h.firstSecondErrorRad)}</td>
+              <td>{signedPx(h.restErrorRad)}</td>
+              <td>{h.thirdsErrorRad.map(signedPx).join(" / ")}</td>
+              <td>{pct(h.onTargetShare)}</td>
+              <td>{pct(h.tooMuchShare)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function RecentTable({ entries }: { entries: readonly JumpLogEntry[] }) {
+  const recent = entries.slice(-RECENT).toReversed();
+  return (
+    <div className="log-table-wrap">
+      <table className="log-table">
+        <caption>{T.recent(recent.length)}</caption>
+        <thead>
+          <tr>
+            {T.recentColumns.map((c) => (
+              <th key={c}>{c}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {recent.map((e) => {
+            const x = e.metrics;
+            const first = x.leanFirstSecondRad === null ? null : x.leanFirstSecondRad - x.plan.earlyLeanRad;
+            const rest = x.leanRestRad === null ? null : x.leanRestRad - x.plan.leanRad;
+            return (
+              <tr key={`${e.at}-${e.seed}`}>
+                <td>{new Date(e.at).toLocaleString()}</td>
+                <td>{T.k(e.kPointM)}</td>
+                <td>{T.wind(x.windClass, x.windAtTakeoffMPerS)}</td>
+                <td>{e.fell ? T.fallDistance(e.distanceM) : e.distanceM.toFixed(1)}</td>
+                <td>{e.coach === null ? "-" : e.coach.fell ? T.fall : e.coach.distanceM.toFixed(1)}</td>
+                <td>{signedFrames(x.takeoffErrorFrames)}</td>
+                <td>{signedPx(first)}</td>
+                <td>{signedPx(rest)}</td>
+                <td>{T.landing(x.twoFootedLanding, x.landingPrepS)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Training mode: the jump log, summed up per hill with what to work on, and the coaching switches. */
+export function TrainingLogScreen({ onBack, focusOnEntry }: Props) {
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEntryFocus(headingRef, focusOnEntry);
+  const [entries, setEntries] = useState<JumpLogEntry[] | null>(null);
+  const [settings, setSettings] = useState<CoachSettings>(coachSettings());
+  const [confirmClear, setConfirmClear] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void JUMP_LOG.load().then((loaded) => {
+      if (live) setEntries(loaded);
+    });
+    const stop = onCoachSettings(setSettings);
+    return () => {
+      live = false;
+      stop();
+    };
+  }, []);
+  const hills = entries === null ? [] : hillSummaries(entries);
+  const found = findings(hills).slice(0, 12);
+  return (
+    <main className="screen training-log" lang="en">
+      <h1 className="screen-title" tabIndex={-1} ref={headingRef}>
+        {T.title}
+      </h1>
+      <div className="settings-group">
+        <label className="settings-check">
+          <input
+            type="checkbox"
+            checked={settings.indicator}
+            onChange={(e) => setCoachSettings({ indicator: e.currentTarget.checked })}
+          />
+          <span>{T.indicatorSwitch}</span>
+        </label>
+        <label className="settings-check">
+          <input
+            type="checkbox"
+            checked={settings.ghost}
+            onChange={(e) => setCoachSettings({ ghost: e.currentTarget.checked })}
+          />
+          <span>{T.ghostSwitch}</span>
+        </label>
+      </div>
+      {entries === null ? (
+        <p>{T.loading}</p>
+      ) : entries.length === 0 ? (
+        <p>{T.empty}</p>
+      ) : (
+        <>
+          <p>{T.intro(entries.length, hills.length)}</p>
+          <h2 className="hill-section-title">{T.workOn}</h2>
+          {found.length === 0 ? (
+            <p>{T.nothingYet}</p>
+          ) : (
+            <ul className="log-findings">
+              {found.map((f) => (
+                <li key={`${f.hill}-${f.text}`}>
+                  <strong>{`${f.hill}:`}</strong> {f.text}
+                </li>
+              ))}
+            </ul>
+          )}
+          <HillTable hills={hills} />
+          <RecentTable entries={entries} />
+        </>
+      )}
+      <div className="log-actions">
+        <button type="button" className="pixel-button" onClick={onBack}>
+          {T.back}
+        </button>
+        {entries !== null && entries.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="pixel-button"
+              onClick={() => download("telemark-jumps.csv", logCsv(entries))}
+            >
+              {T.exportCsv}
+            </button>
+            <button
+              type="button"
+              className="pixel-button"
+              onClick={() => {
+                if (!confirmClear) {
+                  setConfirmClear(true);
+                  return;
+                }
+                void JUMP_LOG.clear().then(() => setEntries([]));
+                setConfirmClear(false);
+              }}
+            >
+              {confirmClear ? T.confirmClear : T.clear}
+            </button>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

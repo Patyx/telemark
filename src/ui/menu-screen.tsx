@@ -3,6 +3,7 @@ import { originalHillChoices, type HillChoice } from "../game/hill-choice";
 import { SOURCE_CODE_URL, versionLabel } from "../game/version";
 import { readOriginalHills } from "../original/original-hills";
 import type { GameFiles } from "../storage/game-files-store";
+import { TRAINING_TEXT } from "../text/training-text";
 import { UI_TEXT } from "../text/ui-text";
 import { gameFilesOutcome } from "./game-files-choice";
 import { OfflineNotice, Subtitle, UpdateCheck, UpdateNotice, useLastingWait } from "./offline-notice";
@@ -32,7 +33,16 @@ interface Props {
   diagnostics: boolean;
   /** Opens another screen of the game. */
   onOpen: (
-    screen: "hills" | "contest-setup" | "replays" | "outfit" | "settings" | "howto" | "install" | "about",
+    screen:
+      | "hills"
+      | "contest-setup"
+      | "replays"
+      | "outfit"
+      | "settings"
+      | "howto"
+      | "install"
+      | "about"
+      | "training-log",
   ) => void;
   onOriginalHills: (hills: HillChoice[]) => void;
   /** The line that tells the kept competition; null when none is kept. */
@@ -47,6 +57,7 @@ interface Props {
 const FIRST_CHOICES = [
   ["contest-setup", UI_TEXT.menu.competition],
   ["hills", UI_TEXT.menu.training],
+  ["training-log", TRAINING_TEXT.menu],
   ["replays", UI_TEXT.menu.replays],
   ["outfit", UI_TEXT.menu.outfit],
   ["settings", UI_TEXT.menu.settings],

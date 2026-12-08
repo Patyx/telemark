@@ -1,0 +1,59 @@
+import { PHASE } from "../sim/jump-logic";
+import { jumpRunning, stepFrame, type JumpSetup, type JumpSimState } from "../sim/jump-sim";
+import type { WindState } from "../sim/wind";
+import { coachHands } from "./coach";
+import type { HillChoice } from "./hill-choice";
+import { startTrainingJump } from "./training-session";
+
+/** A coach jump that does not stop within this many frames is cut here (a jump is 900 to 1600 frames). */
+const MAX_COACH_FRAMES = 8000;
+
+/**
+ * Training mode: the coach's jump beside the player's. It starts from the same seed, leaves the gate in the same
+ * frame as the player, and flies in the player's wind frame by frame, so the two are compared in the same air.
+ * Once the player's jump has stopped, the coach's carries on in its own wind (it lands later than a short jump).
+ */
+export interface CoachRun {
+  /** Sees the player's jump after one of its frames: its wind, and when it left the gate. */
+  observe: (player: JumpSimState) => void;
+  /** Moves the coach's jump on to the player's frame. */
+  follow: (frame: number) => void;
+  /** The coach's jump now. */
+  state: () => JumpSimState;
+  /** Whether the coach's jump has left the gate (it is shown from then on). */
+  started: () => boolean;
+  /** Plays the coach's jump to its end and returns it. */
+  finish: () => JumpSimState;
+}
+
+export function createCoachRun(hill: HillChoice, seed: number): CoachRun {
+  const trace: WindState[] = [];
+  let gate: number | null = null;
+  const start = startTrainingJump(hill, seed);
+  const setup: JumpSetup = { ...start.setup, windOf: (frame) => trace[frame] };
+  let state = start.state;
+  const hands = coachHands(
+    hill.profile,
+    hill.kPointM,
+    () => gate,
+    () => state.wind,
+  );
+  const step = () => {
+    state = stepFrame(state, setup, hands);
+  };
+  return {
+    observe(player) {
+      trace[player.logic.frame] = { ...player.wind };
+      if (gate === null && player.logic.phase >= PHASE.inrun) gate = player.logic.frame;
+    },
+    follow(frame) {
+      while (state.logic.frame < frame && jumpRunning(state)) step();
+    },
+    state: () => state,
+    started: () => state.logic.phase >= PHASE.inrun,
+    finish() {
+      while (jumpRunning(state) && state.logic.frame < MAX_COACH_FRAMES) step();
+      return state;
+    },
+  };
+}

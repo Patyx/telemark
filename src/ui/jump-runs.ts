@@ -27,6 +27,8 @@ import { recordingSource, replayStart, type JumpRecording, type ReplaySource, ty
 import { jumpResult, stepJump, type JumpCue, type JumpResult } from "./jump-round";
 import type { JumpSounds } from "./jump-sounds";
 import { ghostAlong, ghostAtGate, type RecordGhost } from "./record-ghost";
+import type { CoachHud } from "../game/coach-hud";
+import { createCoachTrack } from "./coach-track";
 
 /** What the loop reads anew in every frame: it outlives a render. */
 export interface LiveProps {
@@ -93,7 +95,14 @@ interface JumpRun {
    * had none, or in a replay, which does not keep it), and the record's jump at the same moment while it is shown
    * as a ghost.
    */
-  now: () => { jump: TrainingJump; newRecord: boolean; previousRecordM: number | null; ghost: JumpSimState | null };
+  now: () => {
+    jump: TrainingJump;
+    newRecord: boolean;
+    previousRecordM: number | null;
+    ghost: JumpSimState | null;
+    /** Training mode: the coaching indicator of this frame; null when off or in a replay. */
+    coach: CoachHud | null;
+  };
 }
 
 /** Feels and plays the moments of the jump, and tells a screen reader when the jumper leaves the gate. */
@@ -177,9 +186,12 @@ function createTrainingRun(
   let leftDown = false;
   let leftWasDown = false;
   const ghosts = createGhostTrack(hill, () => c().live.ghost);
+  // Training mode: the coach's jump in the player's wind, the indicator and the jump log.
+  const coach = createCoachTrack(hill, jump);
 
   const restart = () => {
     jump = startTrainingJump(hill, newSeed());
+    coach.restart(jump);
     ghosts.restart();
     inputs = [];
     c().resetHands();
@@ -203,6 +215,7 @@ function createTrainingRun(
     last = { recording, result };
     c().live.onFinished(result, recording);
     c().onReplayAvailable(true);
+    coach.finish(jump, result, c().live.contestNext !== null);
     const contest = c().live.contestNext !== null;
     c().announce(resultAnnouncement(jump.state.logic, { newRecord, controls: c().live.controls, contest }));
   };
@@ -217,9 +230,15 @@ function createTrainingRun(
 
   return {
     step(steps) {
-      const stepped = stepJump(jump, { steps, leftHeld: input.left, record: c().live.record }, takeFrame);
+      const stepped = stepJump(
+        jump,
+        { steps, leftHeld: input.left, record: c().live.record },
+        takeFrame,
+        coach.seeFrame,
+      );
       jump = stepped.jump;
       ghosts.follow(jump);
+      coach.follow(jump);
       leftDown = stepped.leftDown;
       // The recording is owned here and handed out only once the jump is finished.
       if (!finished) inputs.push(...stepped.taken);
@@ -246,7 +265,13 @@ function createTrainingRun(
       return { over, clock };
     },
     restart,
-    now: () => ({ jump, newRecord, previousRecordM, ghost: ghosts.shown(jump) }),
+    now: () => ({
+      jump,
+      newRecord,
+      previousRecordM,
+      ghost: coach.ghost(jump, ghosts.shown(jump)),
+      coach: coach.hud(jump),
+    }),
     lastRecording: () => recording,
     lastJump: () => last,
   };
@@ -323,7 +348,7 @@ function createReplayRun(hill: HillChoice, source: ReplaySource, c: () => RunCon
       return { over: isJumpOver(jump), clock: presentationFrame(jump) };
     },
     restart,
-    now: () => ({ jump, newRecord, previousRecordM: null, ghost: null }),
+    now: () => ({ jump, newRecord, previousRecordM: null, ghost: null, coach: null }),
     ended,
     position: () => ({ frame: Math.min(presentationFrame(jump), lengthOf()), length: lengthOf() }),
     seek(frame) {
