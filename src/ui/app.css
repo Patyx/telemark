@@ -420,7 +420,7 @@ h2 {
 @media (hover: hover) {
   .screen .settings-check:hover {
     color: var(--tone-white);
-    font-palette: --tone-white;
+    --screen-shadow: #6a6a78;
   }
 
   .settings-check:hover input[type="checkbox"]:not(:focus-visible),
@@ -1355,7 +1355,8 @@ h2 {
   font-weight: 400;
   line-height: 1.5;
   letter-spacing: 0;
-  text-shadow: none;
+  /* Each letter's shadow, one font pixel (1/8 em) under it, in the darker shade of its tone. */
+  text-shadow: 0 calc(1em / 8) var(--screen-shadow, #74741e);
 }
 
 .screen .title {
@@ -1375,17 +1376,17 @@ h2 {
 
 .screen :is(.title, .screen-title, .pixel-button, .hill-item-name, .settings-check) {
   color: var(--tone-yellow);
-  font-palette: --tone-yellow;
+  --screen-shadow: #74741e;
 }
 
 .screen :is(h2, legend, dt) {
   color: var(--tone-white);
-  font-palette: --tone-white;
+  --screen-shadow: #6a6a78;
 }
 
 .screen :is(.hill-item-k, .hill-item-record, .stepper-value) {
   color: var(--tone-violet);
-  font-palette: --tone-violet;
+  --screen-shadow: #5a3c8c;
 }
 
 /* What is pointed at or has the focus turns white, as the yellow of every choice cannot get any brighter. */
@@ -1393,14 +1394,14 @@ h2 {
 .screen .file-label:focus-within,
 .screen .hill-item:focus-visible .hill-item-name {
   color: var(--tone-white);
-  font-palette: --tone-white;
+  --screen-shadow: #6a6a78;
 }
 
 @media (hover: hover) {
   .screen .pixel-button:hover,
   .screen .hill-item:hover .hill-item-name {
     color: var(--tone-white);
-    font-palette: --tone-white;
+    --screen-shadow: #6a6a78;
   }
 
   .screen .hill-item:hover .hill-item-k {
@@ -1410,7 +1411,7 @@ h2 {
 
 .screen .pixel-button[aria-disabled="true"] {
   color: var(--tone-grey);
-  font-palette: --tone-grey;
+  --screen-shadow: #44485a;
 }
 
 /* Section labels: column 0, a blank row before each. */
@@ -1757,7 +1758,7 @@ h2 {
   font-size: var(--screen-item-px);
   line-height: 1.5;
   color: var(--tone-white);
-  font-palette: --tone-white;
+  --screen-shadow: #6a6a78;
 }
 
 /* Every cell keeps room, so no text touches an edge of its row or of the next jumper's panel. */
@@ -1915,7 +1916,7 @@ h2 {
   white-space: nowrap;
   font-size: 0.7em;
   color: var(--tone-violet);
-  font-palette: --tone-violet;
+  --screen-shadow: #5a3c8c;
 }
 
 /* The hills of the setup: two buttons for the whole list, then a box per hill, own and original apart. */
