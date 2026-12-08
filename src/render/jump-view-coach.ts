@@ -75,35 +75,47 @@ function drawLandingBar(fb: FrameBuffer, l: NonNullable<CoachHud["landing"]>, at
   smallBar(fb, Math.round(at.x), y, -error / LANDING_SPAN_S, good ? GOOD : WARN, `LAND ${l.prepS.toFixed(2)}`);
 }
 
-/** The lean bar: thin and upright, just right of the jumper; more lean is lower, the way the mouse moves for it. */
-const LEAN_BAR = { right: 28, up: 16, height: 30, width: 2, rangeRad: 0.1 } as const;
+/**
+ * The lean bar: thin and upright, just right of the jumper, on a fixed scale of the gap between the top ski and
+ * the helmet (a grey tick for each whole pixel, 0 px brighter), more lean lower, the way the mouse moves for it.
+ * The coach's lean of the moment is the green line, which moves as the flight goes on; the player's is the marker.
+ */
+const LEAN_BAR = { right: 28, up: 20, height: 40, width: 2 } as const;
 const RAD_PER_PX_GAP = 0.05;
+/** The gap reads 0 px at this lean; the bar runs from 2 px of overlap to 4 px of gap. */
+const ZERO_GAP_RAD = 0.2;
+const BAR_FROM_RAD = ZERO_GAP_RAD - 2 * RAD_PER_PX_GAP;
+const BAR_TO_RAD = ZERO_GAP_RAD + 4 * RAD_PER_PX_GAP;
+const TICK = rgb(110, 116, 136);
+const ZERO_TICK = rgb(190, 196, 214);
 
 function drawLeanBar(fb: FrameBuffer, hud: CoachHud, at: JumperAt, frameNo: number): void {
   const x = Math.round(at.x + LEAN_BAR.right);
   const top = Math.round(at.y - LEAN_BAR.up);
-  const { height, width, rangeRad } = LEAN_BAR;
-  const mid = top + Math.floor(height / 2);
-  const pxPerRad = height / (2 * rangeRad);
-  const rowOf = (errorRad: number) => Math.round(Math.max(top, Math.min(top + height - 1, mid + errorRad * pxPerRad)));
+  const { height, width } = LEAN_BAR;
+  const pxPerRad = (height - 1) / (BAR_TO_RAD - BAR_FROM_RAD);
+  const rowOf = (lean: number) => Math.round(top + Math.max(0, Math.min(height - 1, (lean - BAR_FROM_RAD) * pxPerRad)));
   frame(fb, x, top, width, height);
-  fb.rect(x - 2, mid, width + 4, 1, GOOD);
+  for (let gap = -2; gap <= 4; gap++) {
+    fb.rect(x - 3, rowOf(ZERO_GAP_RAD + gap * RAD_PER_PX_GAP), 2, 1, gap === 0 ? ZERO_TICK : TICK);
+  }
   if (hud.lean !== null) {
-    const error = hud.lean.lean - hud.lean.target;
-    const on = Math.abs(error) <= hud.lean.tolerance;
-    const c = on ? GOOD : hud.lean.tooMuch ? BAD : WARN;
-    if (!hud.lean.tooMuch || frameNo % 20 < 12) fb.rect(x - 1, rowOf(error), width + 2, 2, c);
+    const { lean, target, tolerance, tooMuch } = hud.lean;
+    fb.rect(x - 2, rowOf(target), width + 4, 1, GOOD);
+    const on = Math.abs(lean - target) <= tolerance;
+    const c = on ? GOOD : tooMuch ? BAD : WARN;
+    if (!tooMuch || frameNo % 20 < 12) fb.rect(x - 1, rowOf(lean) - 1, width + 2, 2, c);
     return;
   }
   if (hud.leanAfter !== null && hud.leanAfter !== undefined) {
-    // After touchdown: where the lean was on average, and about what that cost.
-    const { errorRad, wobbleRad, lossM } = hud.leanAfter;
+    // After touchdown: the coach's mean lean, the player's mean, how far it swung about it and what both cost.
+    const { errorRad, wobbleRad, lossM, targetRad } = hud.leanAfter;
     const px = errorRad / RAD_PER_PX_GAP;
     const on = Math.abs(px) < 0.25 && lossM < 1;
     const c = lossM < 1 ? GOOD : lossM >= 5 ? BAD : WARN;
-    fb.rect(x - 1, rowOf(errorRad), width + 2, 2, c);
+    fb.rect(x - 2, rowOf(targetRad), width + 4, 1, GOOD);
+    fb.rect(x - 1, rowOf(targetRad + errorRad) - 1, width + 2, 2, c);
     const sign = px >= 0 ? "+" : "-";
-    // The mean, how far the lean swung about it, and what both cost: a swing costs as much as an offset.
     const tx = x + width + 4;
     drawText(fb, tx, top, on ? "LEAN OK" : `AVG ${sign}${Math.abs(px).toFixed(1)} PX`, c, BLACK);
     drawText(fb, tx, top + 9, `WOBBLE ${(wobbleRad / RAD_PER_PX_GAP).toFixed(1)} PX`, c, BLACK);
