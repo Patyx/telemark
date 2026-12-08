@@ -1,7 +1,7 @@
 import type { HillProfile } from "../sim/hill-profile";
 import { PHASE } from "../sim/jump-logic";
 import type { JumpSimState } from "../sim/jump-sim";
-import { framesToLip, LEAN_TOLERANCE_RAD, LEAN_TOO_MUCH_RAD, leanOf, targetLean, type CoachPlan } from "./coach";
+import { framesToLip, LEAN_TOLERANCE_RAD, LEAN_TOO_MUCH_RAD, leanOf, type CoachPlan } from "./coach";
 
 /** Training mode: what the coaching indicator shows in a frame. */
 export interface CoachHud {
@@ -29,7 +29,7 @@ function takeoffVerdict(pressedAt: number, aimFrames: number): { text: string; g
 export function coachHudOf(
   s: JumpSimState,
   hill: HillProfile,
-  progress: { plan: CoachPlan | null; pressFramesBeforeLip: number | null },
+  progress: { plan: CoachPlan | null; pressFramesBeforeLip: number | null; targetLeanRad: number | null },
 ): CoachHud | null {
   const { plan, pressFramesBeforeLip: pressedAt } = progress;
   const L = s.logic;
@@ -37,12 +37,13 @@ export function coachHudOf(
   const toLip = framesToLip(s.jumper, hill);
   const onInrun = !s.jumper.airborne && L.phase <= PHASE.afterTakeoff && toLip <= TAKEOFF_BAR_FRAMES;
   const inFlight = s.jumper.airborne && (L.phase === PHASE.flightHold || L.phase === PHASE.flight);
-  const target = targetLean(plan, L.flightTimeS);
+  const target = progress.targetLeanRad;
   return {
     takeoff: onInrun ? { framesToLip: toLip, aimFrames: plan.aimFrames, pressedAt } : null,
     verdict: pressedAt === null ? null : takeoffVerdict(pressedAt, plan.aimFrames),
-    lean: inFlight
-      ? { lean: leanOf(L), target, tolerance: LEAN_TOLERANCE_RAD, tooMuch: leanOf(L) >= LEAN_TOO_MUCH_RAD }
-      : null,
+    lean:
+      inFlight && target !== null
+        ? { lean: leanOf(L), target, tolerance: LEAN_TOLERANCE_RAD, tooMuch: leanOf(L) >= LEAN_TOO_MUCH_RAD }
+        : null,
   };
 }

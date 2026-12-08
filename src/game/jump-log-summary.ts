@@ -1,4 +1,5 @@
 import type { JumpLogEntry } from "../storage/jump-log-store";
+import type { JumpMetrics } from "./jump-metrics";
 
 /** Training mode: the jump log summed up per hill, and what stands out in it. */
 export interface HillSummary {
@@ -39,6 +40,20 @@ const spread = (xs: readonly number[]): number | null => {
 };
 const present = <T>(xs: readonly (T | null)[]): T[] => xs.filter((x): x is T => x !== null);
 
+/** Lean minus target in the first second and after it; older log entries keep only the means, against the plan. */
+export const firstSecondError = (x: JumpMetrics): number | null =>
+  x.leanFirstSecondErrorRad !== undefined
+    ? x.leanFirstSecondErrorRad
+    : x.leanFirstSecondRad === null
+      ? null
+      : x.leanFirstSecondRad - x.plan.earlyLeanRad;
+export const restError = (x: JumpMetrics): number | null =>
+  x.leanRestErrorRad !== undefined
+    ? x.leanRestErrorRad
+    : x.leanRestRad === null
+      ? null
+      : x.leanRestRad - x.plan.leanRad;
+
 function summarise(entries: readonly JumpLogEntry[]): HillSummary {
   const e0 = entries[0];
   if (e0 === undefined) throw new Error("summarise needs at least one jump");
@@ -46,10 +61,8 @@ function summarise(entries: readonly JumpLogEntry[]): HillSummary {
   const coachLanded = entries.filter((e) => e.coach !== null && !e.coach.fell && e.coach.distanceM > 0);
   const both = landed.filter((e) => e.coach !== null && !e.coach.fell && e.coach.distanceM > 0);
   const m = entries.map((e) => e.metrics);
-  const firstErr = present(
-    m.map((x) => (x.leanFirstSecondRad === null ? null : x.leanFirstSecondRad - x.plan.earlyLeanRad)),
-  );
-  const restErr = present(m.map((x) => (x.leanRestRad === null ? null : x.leanRestRad - x.plan.leanRad)));
+  const firstErr = present(m.map(firstSecondError));
+  const restErr = present(m.map(restError));
   const third = (k: 0 | 1 | 2) => mean(present(m.map((x) => x.leanErrorByThirdRad[k])));
   const flown = m.filter((x) => x.leanRestRad !== null);
   return {

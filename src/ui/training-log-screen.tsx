@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { coachSettings, onCoachSettings, setCoachSettings, type CoachSettings } from "../game/coach-settings";
-import { findings, hillSummaries, logCsv, RAD_PER_GAP_PX, type HillSummary } from "../game/jump-log-summary";
+import {
+  findings,
+  firstSecondError,
+  hillSummaries,
+  logCsv,
+  RAD_PER_GAP_PX,
+  restError,
+  type HillSummary,
+} from "../game/jump-log-summary";
 import { JUMP_LOG, type JumpLogEntry } from "../storage/jump-log-store";
 import { TRAINING_TEXT as T } from "../text/training-text";
 import { useEntryFocus } from "./use-entry-focus";
@@ -89,8 +97,8 @@ function RecentTable({ entries }: { entries: readonly JumpLogEntry[] }) {
         <tbody>
           {recent.map((e) => {
             const x = e.metrics;
-            const first = x.leanFirstSecondRad === null ? null : x.leanFirstSecondRad - x.plan.earlyLeanRad;
-            const rest = x.leanRestRad === null ? null : x.leanRestRad - x.plan.leanRad;
+            const first = firstSecondError(x);
+            const rest = restError(x);
             return (
               <tr key={`${e.at}-${e.seed}`}>
                 <td>{new Date(e.at).toLocaleString()}</td>

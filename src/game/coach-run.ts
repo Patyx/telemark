@@ -35,6 +35,7 @@ export function createCoachRun(hill: HillChoice, seed: number): CoachRun {
   const hands = coachHands(
     hill.profile,
     hill.kPointM,
+    hill.id,
     () => gate,
     () => state.wind,
   );

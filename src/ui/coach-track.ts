@@ -26,13 +26,13 @@ export interface CoachTrack {
 
 export function createCoachTrack(hill: HillChoice, first: TrainingJump): CoachTrack {
   let coach: CoachRun = createCoachRun(hill, first.seed);
-  let metrics = createMetricsCollector(hill.profile, hill.kPointM);
+  let metrics = createMetricsCollector(hill.profile, hill.kPointM, hill.id);
   /** Said once the jump is over: the coach's distance in the same wind. */
   let coachLine: CoachHud["verdict"] = null;
   return {
     restart(jump) {
       coach = createCoachRun(hill, jump.seed);
-      metrics = createMetricsCollector(hill.profile, hill.kPointM);
+      metrics = createMetricsCollector(hill.profile, hill.kPointM, hill.id);
       coachLine = null;
     },
     seeFrame(jump, input) {

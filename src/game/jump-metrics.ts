@@ -3,11 +3,11 @@ import { PHASE, type FrameInput } from "../sim/jump-logic";
 import type { JumpSimState } from "../sim/jump-sim";
 import {
   coachPlan,
+  createLeanTarget,
   framesToLip,
   LEAN_TOLERANCE_RAD,
   LEAN_TOO_MUCH_RAD,
   leanOf,
-  targetLean,
   windAlong,
   windClassOf,
   type CoachPlan,
@@ -31,6 +31,9 @@ export interface JumpMetrics {
   /** Mean lean in the first second of the flight, and over the rest. */
   leanFirstSecondRad: number | null;
   leanRestRad: number | null;
+  /** Mean lean minus the target of each frame, in the first second and over the rest (the target may move). */
+  leanFirstSecondErrorRad?: number | null;
+  leanRestErrorRad?: number | null;
   /** Share of the rest of the flight under / on / over the target lean, and at 4 px or more. */
   leanUnderShare: number;
   leanOnShare: number;
@@ -53,8 +56,10 @@ interface Sample {
 const mean = (xs: number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length);
 
 /** Collects the measures of a jump frame by frame. */
-export function createMetricsCollector(hill: HillProfile, kPointM: number) {
+export function createMetricsCollector(hill: HillProfile, kPointM: number, hillId?: string) {
   let plan: CoachPlan | null = null;
+  let leanTarget: ReturnType<typeof createLeanTarget> | null = null;
+  let target: number | null = null;
   let windAtTakeoff = 0;
   let windSum = 0;
   let windFrames = 0;
@@ -71,7 +76,8 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number) {
       const before = prev?.logic.phase ?? PHASE.gate;
       if (plan === null && L.phase >= PHASE.crouch) {
         windAtTakeoff = windAlong(s.wind);
-        plan = coachPlan(kPointM, windAtTakeoff);
+        plan = coachPlan(kPointM, windAtTakeoff, hillId);
+        leanTarget = createLeanTarget(plan, hill);
       }
       if (before < PHASE.takeoff && L.phase === PHASE.takeoff) pressFrames = framesToLip(s.jumper, hill);
       if (before === PHASE.takeoff && L.phase !== PHASE.takeoff) legsStraightM = hill.takeoffXM - s.jumper.xM;
@@ -82,15 +88,16 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number) {
         windSum += windAlong(s.wind);
         windFrames++;
       }
-      if (plan !== null && s.jumper.airborne && (L.phase === PHASE.flightHold || L.phase === PHASE.flight)) {
-        samples.push({ t: L.flightTimeS, lean: leanOf(L), target: targetLean(plan, L.flightTimeS) });
+      if (leanTarget !== null && s.jumper.airborne && (L.phase === PHASE.flightHold || L.phase === PHASE.flight)) {
+        target = leanTarget(L, s.jumper);
+        samples.push({ t: L.flightTimeS, lean: leanOf(L), target });
       }
       prev = s;
     },
     /** What is known so far: the plan (from the crouch on) and the takeoff press. */
-    progress: () => ({ plan, pressFramesBeforeLip: pressFrames }),
+    progress: () => ({ plan, pressFramesBeforeLip: pressFrames, targetLeanRad: target }),
     result(s: JumpSimState): JumpMetrics {
-      const p = plan ?? coachPlan(kPointM, windAlong(s.wind));
+      const p = plan ?? coachPlan(kPointM, windAlong(s.wind), hillId);
       const first = samples.filter((x) => x.t < p.earlyFlightS);
       const rest = samples.filter((x) => x.t >= p.earlyFlightS);
       const share = (f: (x: Sample) => boolean) => (rest.length === 0 ? 0 : rest.filter(f).length / rest.length);
@@ -107,6 +114,8 @@ export function createMetricsCollector(hill: HillProfile, kPointM: number) {
         legsStraightBeforeLipM: legsStraightM,
         leanFirstSecondRad: mean(first.map((x) => x.lean)),
         leanRestRad: mean(rest.map((x) => x.lean)),
+        leanFirstSecondErrorRad: mean(first.map((x) => x.lean - x.target)),
+        leanRestErrorRad: mean(rest.map((x) => x.lean - x.target)),
         leanUnderShare: share((x) => x.lean < x.target - LEAN_TOLERANCE_RAD),
         leanOnShare: share((x) => Math.abs(x.lean - x.target) <= LEAN_TOLERANCE_RAD),
         leanOverShare: share((x) => x.lean > x.target + LEAN_TOLERANCE_RAD),
